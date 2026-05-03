@@ -16,13 +16,13 @@ void p6::postfix_writer::do_double_node(cdk::double_node * const node, int lvl) 
   // EMPTY
 }
 void p6::postfix_writer::do_balanced3_node(cdk::balanced3_node * const node, int lvl) {
-  // EMPTY
+  _pf.BALANCED3(node->value()); // push a balanced3 literal
 }
 void p6::postfix_writer::do_posit3_node(cdk::posit3_node * const node, int lvl) {
   // EMPTY
 }
 void p6::postfix_writer::do_takum3_node(cdk::takum3_node * const node, int lvl) {
-  // EMPTY
+  _pf.TAKUM3(node->value()); // push a takum3 literal
 }
 void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
   // EMPTY
@@ -288,3 +288,11 @@ void p6::postfix_writer::do_if_else_node(p6::if_else_node * const node, int lvl)
   node->elseblock()->accept(this, lvl + 2);
   _pf.LABEL(mklbl(lbl1 = lbl2));
 }
+
+//---------------------------------------------------------------------------
+
+void p6::postfix_writer::do_function_node(p6::function_node *const node, int lvl) {}
+
+void p6::postfix_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {}
+
+void p6::postfix_writer::do_block_node(block_node* node, int lvl) {}
