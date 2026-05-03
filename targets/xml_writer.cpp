@@ -256,3 +256,11 @@ void p6::xml_writer::do_function_call_node(p6::function_call_node *const node, i
 void p6::xml_writer::do_block_node(block_node* node, int lvl) {
   // TODO:CHECK
 }
+
+void p6::xml_writer::do_address_of_node(p6::address_of_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::xml_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
+  // TODO
+}

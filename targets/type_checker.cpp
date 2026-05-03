@@ -233,3 +233,11 @@ void p6::type_checker::do_function_call_node(p6::function_call_node *const node,
 void p6::type_checker::do_block_node(block_node* node, int lvl) {
   // EMPTY (TODO:CHECK)
 }
+
+void p6::type_checker::do_address_of_node(p6::address_of_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
+  // TODO
+}
