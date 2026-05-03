@@ -299,8 +299,18 @@ void p6::postfix_writer::do_if_else_node(p6::if_else_node * const node, int lvl)
 
 //---------------------------------------------------------------------------
 
-void p6::postfix_writer::do_function_node(p6::function_node *const node, int lvl) {}
+void p6::postfix_writer::do_function_node(p6::function_node *const node, int lvl) {
+  // TODO
+}
 
-void p6::postfix_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {}
+void p6::postfix_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {
+  // TODO 
+}
 
-void p6::postfix_writer::do_block_node(block_node* node, int lvl) {}
+void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
+  // TODO
+}
+
+void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
+  // TODO
+}
