@@ -237,8 +237,22 @@ void p6::xml_writer::do_if_else_node(p6::if_else_node * const node, int lvl) {
 
 //---------------------------------------------------------------------------
 
-void p6::xml_writer::do_function_node(p6::function_node *const node, int lvl) {}
+void p6::xml_writer::do_function_node(p6::function_node *const node, int lvl) {
+  // TODO:CHECK
+}
 
-void p6::xml_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {}
+void p6::xml_writer::do_return_node(p6::return_node *const node, int lvl) {
+  // TODO:CHECK
+  //ASSERT_SAFE;
+  openTag(node, lvl);
+  node->expression()->accept(this, lvl + 2);
+  closeTag(node, lvl);
+}
 
-void p6::xml_writer::do_block_node(block_node* node, int lvl) {}
+void p6::xml_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {
+  // TODO:CHECK
+}
+
+void p6::xml_writer::do_block_node(block_node* node, int lvl) {
+  // TODO:CHECK
+}
