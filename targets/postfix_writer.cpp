@@ -254,7 +254,11 @@ void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
   int lbl1, lbl2;
   _pf.LABEL(mklbl(lbl1 = ++_lbl));
   node->condition()->accept(this, lvl);
+  _pf.DUP32();
+  _pf.INT(1);
+  _pf.EQ();
   _pf.JZ(mklbl(lbl2 = ++_lbl));
+  _pf.TRASH(4);
   node->block()->accept(this, lvl + 2);
   _pf.JMP(mklbl(lbl1));
   _pf.LABEL(mklbl(lbl2));
