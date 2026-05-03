@@ -264,6 +264,10 @@ void p6::postfix_writer::do_stop_node(p6::stop_node *const node, int lvl) {
   // TODO
 }
 
+void p6::postfix_writer::do_next_node(p6::next_node *const node, int lvl) {
+  // TODO
+}
+
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_if_node(p6::if_node * const node, int lvl) {

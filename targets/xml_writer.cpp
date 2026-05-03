@@ -201,6 +201,11 @@ void p6::xml_writer::do_stop_node(p6::stop_node *const node, int lvl) {
     closeTag(node, lvl);
 }
 
+void p6::xml_writer::do_next_node(p6::next_node *const node, int lvl) {
+    openTag(node, lvl);
+    closeTag(node, lvl);
+}
+
 //---------------------------------------------------------------------------
 
 void p6::xml_writer::do_if_node(p6::if_node * const node, int lvl) {
