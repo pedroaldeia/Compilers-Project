@@ -224,3 +224,11 @@ void p6::xml_writer::do_if_else_node(p6::if_else_node * const node, int lvl) {
   closeTag("else", lvl + 2);
   closeTag(node, lvl);
 }
+
+//---------------------------------------------------------------------------
+
+void p6::xml_writer::do_function_node(p6::function_node *const node, int lvl) {}
+
+void p6::xml_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {}
+
+void p6::xml_writer::do_block_node(block_node* node, int lvl) {}

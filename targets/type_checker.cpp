@@ -203,3 +203,11 @@ void p6::type_checker::do_if_node(p6::if_node *const node, int lvl) {
 void p6::type_checker::do_if_else_node(p6::if_else_node *const node, int lvl) {
   node->condition()->accept(this, lvl + 4);
 }
+
+//---------------------------------------------------------------------------
+
+void p6::type_checker::do_function_node(p6::function_node *const node, int lvl) {}
+
+void p6::type_checker::do_function_call_node(p6::function_call_node *const node, int lvl) {}
+
+void p6::type_checker::do_block_node(block_node* node, int lvl) {}
