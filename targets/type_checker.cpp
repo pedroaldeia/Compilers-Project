@@ -164,6 +164,16 @@ void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int 
   node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
 }
 
+// --------------------------------------------------------------------------
+
+void p6::type_checker::do_stop_node(p6::stop_node *const node, int lvl) {
+  // EMPTY
+}
+
+void p6::type_checker::do_next_node(p6::next_node *const node, int lvl) {
+  // EMPTY
+}
+
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_program_node(p6::program_node *const node, int lvl) {

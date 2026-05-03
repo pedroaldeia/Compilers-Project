@@ -1,0 +1,4 @@
+*.o
+p6
+*.output
+Makefile
