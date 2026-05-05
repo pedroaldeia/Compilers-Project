@@ -243,7 +243,7 @@ void p6::postfix_writer::do_read_node(p6::read_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   _pf.CALL("readi");
   _pf.LDFVAL32I();
-  node->argument()->accept(this, lvl);
+  node->accept(this, lvl);
   _pf.STINT();
 }
 
