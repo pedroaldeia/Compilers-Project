@@ -264,3 +264,19 @@ void p6::xml_writer::do_address_of_node(p6::address_of_node *const node, int lvl
 void p6::xml_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   // TODO
 }
+
+void p6::xml_writer::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::xml_writer::do_null_node(p6::null_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::xml_writer::do_index_node(p6::index_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::xml_writer::do_assignment_node(p6::assignment_node *const node, int lvl) {
+  // TODO
+}

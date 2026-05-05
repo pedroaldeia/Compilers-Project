@@ -249,16 +249,27 @@ void p6::postfix_writer::do_read_node(p6::read_node * const node, int lvl) {
 
 //---------------------------------------------------------------------------
 
+// void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
+//   ASSERT_SAFE_EXPRESSIONS;
+//   int lbl1, lbl2;
+//   _pf.LABEL(mklbl(lbl1 = ++_lbl));
+//   node->condition()->accept(this, lvl);
+//   _pf.DUP32();
+//   _pf.INT(1);
+//   _pf.EQ();
+//   _pf.JZ(mklbl(lbl2 = ++_lbl));
+//   _pf.TRASH(4);
+//   node->block()->accept(this, lvl + 2);
+//   _pf.JMP(mklbl(lbl1));
+//   _pf.LABEL(mklbl(lbl2));
+// }
+
 void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   int lbl1, lbl2;
   _pf.LABEL(mklbl(lbl1 = ++_lbl));
   node->condition()->accept(this, lvl);
-  _pf.DUP32();
-  _pf.INT(1);
-  _pf.EQ();
   _pf.JZ(mklbl(lbl2 = ++_lbl));
-  _pf.TRASH(4);
   node->block()->accept(this, lvl + 2);
   _pf.JMP(mklbl(lbl1));
   _pf.LABEL(mklbl(lbl2));
@@ -320,5 +331,21 @@ void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int
 }
 
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::postfix_writer::do_null_node(p6::null_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::postfix_writer::do_index_node(p6::index_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::postfix_writer::do_assignment_node(p6::assignment_node *const node, int lvl) {
   // TODO
 }
