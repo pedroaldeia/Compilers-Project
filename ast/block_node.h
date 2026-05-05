@@ -1,5 +1,4 @@
-#ifndef __TIL_AST_BLOCK_H__
-#define __TIL_AST_BLOCK_H__
+#pragma once
 
 #include <cdk/ast/basic_node.h>
 
@@ -27,5 +26,3 @@ namespace p6 {
   };
 
 } // p6
-
-#endif

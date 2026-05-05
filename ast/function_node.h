@@ -1,5 +1,4 @@
-#ifndef __TIL_AST_FUNCTION_H__
-#define __TIL_AST_FUNCTION_H__
+#pragma once
 
 #include <string>
 #include <cdk/ast/sequence_node.h>
@@ -36,5 +35,3 @@ namespace p6 {
   };
 
 } // p6
-
-#endif

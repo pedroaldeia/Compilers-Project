@@ -10,7 +10,6 @@ namespace p6 {
   class function_call_node : public cdk::expression_node {
     cdk::expression_node *_function;
     cdk::sequence_node *_arguments;
-    std::shared_ptr<p6::symbol> _symbol;
 
   public:
     // function call with no arguments
