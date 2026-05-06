@@ -197,6 +197,7 @@ void p6::xml_writer::do_while_node(p6::while_node * const node, int lvl) {
 }
 
 void p6::xml_writer::do_stop_node(p6::stop_node *const node, int lvl) {
+    // TODO:CHECK
     openTag(node, lvl);
     closeTag(node, lvl);
 }
@@ -259,6 +260,14 @@ void p6::xml_writer::do_block_node(block_node* node, int lvl) {
 
 void p6::xml_writer::do_address_of_node(p6::address_of_node *const node, int lvl) {
   // TODO
+}
+
+void p6::xml_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
+  // TODO
+  // Og impl bellow
+  // openTag(node, lvl);
+  // node->argument()->accept(this, lvl + 2);
+  // closeTag(node, lvl);
 }
 
 void p6::xml_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
