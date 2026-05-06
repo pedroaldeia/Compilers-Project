@@ -254,3 +254,19 @@ void p6::type_checker::do_stack_alloc_node(p6::stack_alloc_node *const node, int
 void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   // TODO
 }
+
+void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
+  // TODO
+}
+
+void p6::type_checker::do_assignment_node(p6::assignment_node *const node, int lvl) {
+  // TODO
+}
