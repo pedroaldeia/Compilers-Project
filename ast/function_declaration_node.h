@@ -14,21 +14,27 @@ namespace p6 {
   //!            }
   //! </pre>
   //!
-  class function_declaration_node: public cdk::functional_typed_node {
+  class function_declaration_node: public cdk::typed_node {
     int _qualifier;
     std::string _identifier;
     cdk::sequence_node *_arguments;
 
   public:
     function_declaration_node(int lineno, int qualifier, const std::string &identifier, cdk::sequence_node *arguments) :
-        cdk::functional_typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments) {
-      type(cdk::primitive_type::create(0, cdk::TYPE_VOID));
+        cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments) {
+      std::vector<std::shared_ptr<cdk::basic_type>> inputs;
+      for (size_t i = 0; i < _arguments->size(); i++)
+        inputs.push_back(dynamic_cast<cdk::typed_node *>(_arguments->node(i))->type());
+      type(cdk::functional_type::create(inputs, cdk::primitive_type::create(0, cdk::TYPE_VOID)));
     }
 
     function_declaration_node(int lineno, int qualifier, std::shared_ptr<cdk::basic_type> funType, const std::string &identifier,
-                              cdk::sequence_node *arguments) :
-        cdk::functional_typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments) {
-      type(funType);
+                             cdk::sequence_node *arguments) :
+        cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments) {
+      std::vector<std::shared_ptr<cdk::basic_type>> inputs;
+      for (size_t i = 0; i < _arguments->size(); i++)
+        inputs.push_back(dynamic_cast<cdk::typed_node *>(_arguments->node(i))->type());
+      type(cdk::functional_type::create(inputs, funType));
     }
 
   public:
@@ -38,8 +44,8 @@ namespace p6 {
     const std::string& identifier() const {
       return _identifier;
     }
-    cdk::functional_typed_node* argument(size_t ax) {
-      return dynamic_cast<cdk::functional_typed_node*>(_arguments->node(ax));
+    cdk::typed_node* argument(size_t ax) {
+      return dynamic_cast<cdk::typed_node*>(_arguments->node(ax));
     }
     cdk::sequence_node* arguments() {
       return _arguments;

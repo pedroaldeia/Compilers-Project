@@ -16,23 +16,30 @@ namespace p6 {
   //!            }
   //! </pre>
   //!
-  class function_definition_node: public cdk::functional_typed_node {
+  class function_definition_node: public cdk::typed_node {
     int _qualifier;
     std::string _identifier;
     cdk::sequence_node *_arguments;
     p6::block_node *_block;
 
   public:
+    // void function
     function_definition_node(int lineno, int qualifier, const std::string &identifier, cdk::sequence_node *arguments,
                              p6::block_node *block) :
-        cdk::functional_typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {
-      type(cdk::primitive_type::create(0, cdk::TYPE_VOID));
+        cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {
+      std::vector<std::shared_ptr<cdk::basic_type>> inputs;
+      for (size_t i = 0; i < _arguments->size(); i++)
+        inputs.push_back(dynamic_cast<cdk::typed_node *>(_arguments->node(i))->type());
+      type(cdk::functional_type::create(inputs, cdk::primitive_type::create(0, cdk::TYPE_VOID)));
     }
 
     function_definition_node(int lineno, int qualifier, std::shared_ptr<cdk::basic_type> funType, const std::string &identifier,
                              cdk::sequence_node *arguments, p6::block_node *block) :
-        cdk::functional_typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {
-      type(funType);
+        cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {
+      std::vector<std::shared_ptr<cdk::basic_type>> inputs;
+      for (size_t i = 0; i < _arguments->size(); i++)
+        inputs.push_back(dynamic_cast<cdk::typed_node *>(_arguments->node(i))->type());
+      type(cdk::functional_type::create(inputs, funType));
     }
 
   public:
@@ -45,8 +52,8 @@ namespace p6 {
     cdk::sequence_node* arguments() {
       return _arguments;
     }
-    cdk::functional_typed_node* argument(size_t ax) {
-      return dynamic_cast<cdk::functional_typed_node*>(_arguments->node(ax));
+    cdk::typed_node* argument(size_t ax) {
+      return dynamic_cast<cdk::typed_node*>(_arguments->node(ax));
     }
     p6::block_node* block() {
       return _block;
