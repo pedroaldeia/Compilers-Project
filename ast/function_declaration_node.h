@@ -7,12 +7,6 @@
 namespace p6 {
   //!
   //! Class for describing function declarations.
-  //! <pre>
-  //! declaration: type qualifier id '(' args ')'
-  //!            {
-  //!              new p6::function::Declaration(LINE, $1, $2, $3, $5);
-  //!            }
-  //! </pre>
   //!
   class function_declaration_node: public cdk::typed_node {
     int _qualifier;

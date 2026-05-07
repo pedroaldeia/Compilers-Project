@@ -9,12 +9,6 @@ namespace p6 {
 
   //!
   //! Class for describing function definitions.
-  //! <pre>
-  //! declaration: type qualifier id '(' args ')' block
-  //!            {
-  //!              $$ = new p6::function_definition(LINE, $1, $2, $3, $5, $7);
-  //!            }
-  //! </pre>
   //!
   class function_definition_node: public cdk::typed_node {
     int _qualifier;

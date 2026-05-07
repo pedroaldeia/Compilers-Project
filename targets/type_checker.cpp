@@ -29,13 +29,15 @@ void p6::type_checker::do_double_node(cdk::double_node *const node, int lvl) {
   // EMPTY
 }
 void p6::type_checker::do_balanced3_node(cdk::balanced3_node *const node, int lvl) {
-  // EMPTY
+  ASSERT_UNSPEC;
+  node->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
 }
 void p6::type_checker::do_posit3_node(cdk::posit3_node *const node, int lvl) {
   // EMPTY
 }
 void p6::type_checker::do_takum3_node(cdk::takum3_node *const node, int lvl) {
-  // EMPTY
+  ASSERT_UNSPEC;
+  node->type(cdk::primitive_type::create(16, cdk::TYPE_TAKUM3));
 }
 void p6::type_checker::do_not_node(cdk::not_node *const node, int lvl) {
   // EMPTY

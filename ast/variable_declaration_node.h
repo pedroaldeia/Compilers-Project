@@ -18,7 +18,7 @@ namespace p6 {
       type(varType);
     }
 
-    bool constant() { return false;  /*DAVID: compatibility with the future */ }
+    bool constant() { return false; }
     int qualifier() { return _qualifier; }
     const std::string &identifier() const { return _identifier; }
     cdk::expression_node *initializer() { return _initializer; }
