@@ -18,10 +18,9 @@ namespace p6 {
       type(varType);
     }
 
-    bool constant() { return false; }
-    int qualifier() { return _qualifier; }
+    int qualifier() const { return _qualifier; }
     const std::string &identifier() const { return _identifier; }
-    cdk::expression_node *initializer() { return _initializer; }
+    cdk::expression_node *initializer() const { return _initializer; }
     void initializer(cdk::expression_node *initializer) { _initializer = initializer; }
 
     void accept(basic_ast_visitor *sp, int level) override { sp->do_variable_declaration_node(this, level); }
