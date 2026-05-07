@@ -334,6 +334,18 @@ void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int
   // TODO
 }
 
+void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
+  // TODO
+  // Og impl bellow
+  // ASSERT_SAFE
+  // ;
+  // node->argument()->accept(this, lvl);
+  // _pf.INT(3);
+  // _pf.SHTL();
+  // _pf.ALLOC(); // allocate
+  // _pf.SP(); // put base pointer in stack
+}
+
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   // TODO
 }

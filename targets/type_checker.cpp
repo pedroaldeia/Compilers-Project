@@ -242,6 +242,19 @@ void p6::type_checker::do_address_of_node(p6::address_of_node *const node, int l
   // TODO
 }
 
+void p6::type_checker::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
+  // TODO
+  // Og impl bellow
+  // ASSERT_UNSPEC;
+  // node->argument()->accept(this, lvl + 2);
+  // if (!node->argument()->is_typed(cdk::TYPE_INT)) {
+  //   throw std::string("integer expression expected in allocation expression");
+  // }
+  // //DAVID TODO FIXME
+  // auto mytype = cdk::reference_type::create(4, cdk::primitive_type::create(8, cdk::TYPE_DOUBLE));
+  // node->type(mytype);
+}
+
 void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   // TODO
 }
