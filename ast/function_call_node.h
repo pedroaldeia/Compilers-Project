@@ -5,18 +5,25 @@
 namespace p6 {
 
   /**
-   * Class for describing function nodes.
+   * Class for describing function calls.
    */
   class function_call_node : public cdk::expression_node {
     cdk::expression_node *_function;
     cdk::sequence_node *_arguments;
 
   public:
-    // function call with no arguments
+    /**
+     * Constructor for a function call without arguments.
+     * An empty sequence is automatically inserted to represent
+     * the missing arguments.
+     */
     function_call_node(int lineno, cdk::expression_node *function) :
         cdk::expression_node(lineno), _function(function), _arguments(new cdk::sequence_node(lineno)) {
     }
-    // function call with arguments
+
+    /**
+     * Constructor for a function call with arguments.
+     */
     function_call_node(int lineno, cdk::expression_node *function, cdk::sequence_node *arguments) :
         cdk::expression_node(lineno), _function(function), _arguments(arguments) {
     }
