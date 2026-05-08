@@ -63,7 +63,7 @@ stmts : stmt       { $$ = new cdk::sequence_node(LINE, $1); }
       ;
 
 stmt : expr ';'                         { $$ = new p6::evaluation_node(LINE, $1); }
-     | tPRINT expr ';'                  { $$ = new p6::print_node(LINE, $2); }
+     //-- | tPRINT expr ';'                  { $$ = new p6::print_node(LINE, $2); }
      //-- | tREAD lval ';'                   { $$ = new p6::read_node(LINE, $2); }
      | tWHILE '(' expr ')' stmt         { $$ = new p6::while_node(LINE, $3, $5); }
      | tIF '(' expr ')' stmt %prec tIFX { $$ = new p6::if_node(LINE, $3, $5); }
