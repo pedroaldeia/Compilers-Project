@@ -35,6 +35,7 @@
 %token <i> tINTEGER
 %token <s> tIDENTIFIER tSTRING
 %token tWHILE tIF tPRINT tREAD tBEGIN tEND
+%token tPUBLIC
 
 %nonassoc tIFX
 %nonassoc tELSE
