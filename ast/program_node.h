@@ -1,24 +1,21 @@
 #pragma once
 
 #include <cdk/ast/basic_node.h>
+#include "ast/function_definition_node.h"
 
 namespace p6 {
 
   /**
-   * Class for describing program nodes.
+   * Class for describing program nodes (main function).
    */
-  class program_node : public cdk::basic_node {
-    cdk::basic_node *_statements;
-
+  class program_node : public function_definition_node {
   public:
-    program_node(int lineno, cdk::basic_node *statements) :
-        cdk::basic_node(lineno), _statements(statements) {
+    program_node(int lineno, p6::block_node *body) :
+        function_definition_node(lineno, 0, cdk::primitive_type::create(4, cdk::TYPE_INT), 
+                                 "", new cdk::sequence_node(lineno), body) {
     }
 
-    cdk::basic_node *statements() { return _statements; }
-
-    void accept(basic_ast_visitor *sp, int level) { sp->do_program_node(this, level); }
-
+    void accept(basic_ast_visitor *sp, int level) override { sp->do_program_node(this, level); }
   };
 
 } // p6
