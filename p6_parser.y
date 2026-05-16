@@ -24,17 +24,25 @@
   std::shared_ptr<cdk::basic_type> type;        /* expression type */
   //-- don't change *any* of these --- END!
 
-  int                   i;          /* integer value */
-  std::string          *s;          /* symbol name or string literal */
-  cdk::basic_node      *node;       /* node pointer */
-  cdk::sequence_node   *sequence;
-  cdk::expression_node *expression; /* expression nodes */
-  cdk::lvalue_node     *lvalue;
+  int                                i;          /* integer value */
+  cdk::takum3_type::value_type      *t;          /* takum3 value  */
+  cdk::balanced3_type::value_type   *b;          /* balanced3 value */
+  std::string                       *s;          /* symbol name or string literal */
+  cdk::basic_node                   *node;       /* node pointer */
+  cdk::sequence_node                *sequence;
+  cdk::expression_node              *expression; /* expression nodes */
+  cdk::lvalue_node                  *lvalue;
 };
 
 %token <i> tINTEGER
 %token <s> tIDENTIFIER tSTRING
-%token tWHILE tIF tPRINT tREAD tBEGIN tEND
+%token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT tTAKUM3
+%token tRETURN tEXTERNAL tFORWARD tAUTO
+%token tIF tELSE tELIF
+%token tWHILE tSTOP tNEXT
+%token tPRINT tPRINTLN tREAD
+%token tBEGIN tEND
+%token tSIZEOF tNULL tPUBLIC
 
 %nonassoc tIFX
 %nonassoc tELSE
@@ -55,7 +63,9 @@
 %}
 %%
 
-program : //-- tBEGIN stmts tEND { compiler->ast(new p6::program_node(LINE, $2)); }
+program :  tBEGIN stmts tEND { 
+     //-- compiler->ast(new p6::program_node(LINE, $2)); 
+     }
         ;
 
 stmts : stmt       { $$ = new cdk::sequence_node(LINE, $1); }
