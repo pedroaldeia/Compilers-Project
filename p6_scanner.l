@@ -3,34 +3,39 @@
 %{ 
 // make relevant includes before including the parser's tab file
 #include <string>
+#include <vector>
+#include <sstream>
 #include <cdk/ast/sequence_node.h>
 #include <cdk/ast/expression_node.h>
 #include <cdk/ast/lvalue_node.h>
 #include "p6_parser.tab.h"
 
+static std::ostringstream strlit;
+
 // don't change this
 #define yyerror LexerError
 %}
-%x X_STRING 
+%x X_STRING X_COMMENT X_SPECIAL
+
+SPACE [ \t\n\r]*
 
 %%
 yydebug=1; set_debug(1);
 
-"--".*                 ; /* ignore comments */
+  /* ====================================================================== */
+  /* ====[                      2.2 - COMMENTS                        ]==== */
+  /* ====================================================================== */
 
-">="                   return tGE; 
-"<="                   return tLE; 
-"=="                   return tEQ; 
-"!="                   return tNE; 
+"//".*$                /* match the whole line (it is ignored) */
 
-\'                     yy_push_state(X_STRING); yylval.s = new std::string("");
-<X_STRING>\'           yy_pop_state(); return tSTRING;
-<X_STRING>\\\'         *yylval.s += yytext + 1;
-<X_STRING>\n           yyerror("newline in string");
-<X_STRING>.            *yylval.s += yytext;
+"/*"                   yy_push_state(X_COMMENT);
+<X_COMMENT>"/*"        yy_push_state(X_COMMENT);
+<X_COMMENT>"*/"        yy_pop_state();
+<X_COMMENT>.|"\n"      ;  /* ignore inside comments */
+
 
   /* ====================================================================== */
-  /* ====[                  1.1   - Tipos de dados                    ]==== */
+  /* ====[                       Tipos de dados                       ]==== */
   /* ====================================================================== */
 
 "int"                 return tTYPE_INT;
@@ -38,13 +43,30 @@ yydebug=1; set_debug(1);
 "string"              return tTYPE_STRING;
 "void"                return tTYPE_VOID;
 
+  /* ====================================================================== */
+  /* ====[                         Inteiros                           ]==== */
+  /* ====================================================================== */
+  
+0[0-8]+               yylval.i = std::stoi(yytext, NULL, 9); return tINTEGER;
+0[1-9]+               yyerror("Invalid base 9 number.");
+
+0t[-0+]               yylval.i = strtoul(yytext, NULL, 3); return tINTEGER;
+0t[1-9]               yyerror("Invalid base 3 number.");
+
+0|[1-9][0-9]*         {
+                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 10)); 
+                        return tINTEGER;
+                      }
+
+  /* ====================================================================== */
+  /* ====[                           Reais                            ]==== */
+  /* ====================================================================== */
+
 ([0-9]*\.[0-9]+|[0-9]+\.[0-9])([Ee]([-+])?[0-9]+)?"T"   {
                          yytext[yyleng-1] = '\0';
                          yylval.t = new cdk::takum3_type::value_type(yytext);
                          return tTAKUM3;
                        }
-
-[0-9]+                 {yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 10)); return tINTEGER;}
 
   /* ====================================================================== */
   /* ====[                    Símbolos Globais                        ]==== */
@@ -90,29 +112,81 @@ yydebug=1; set_debug(1);
  /* ====[                          Funções                            ]==== */
  /* ======================================================================= */
  
- "return"              return tRETURN;
+"return"              return tRETURN;
 
  /* ======================================================================= */
  /* ====[                          Tamanhos                           ]==== */
  /* ======================================================================= */
 
- "sizeof"              return tSIZEOF;
+"sizeof"              return tSIZEOF;
 
  /* ======================================================================= */
  /* ====[                        Ponteiro Nulo                        ]==== */
  /* ======================================================================= */
 
- "null"                return tNULL;
+"null"                return tNULL;
 
  /* ======================================================================= */
  /* ====[                     Indentificadores                        ]==== */
  /* ======================================================================= */
 
 [A-Za-z][A-Za-z0-9]*  {yylval.s = new std::string(yytext); return tIDENTIFIER;}
+ 
 
-[-()<>=+*/%;{}.]       return *yytext;
+ /* ====================================================================== */
+ /* ====[              2.7.3 - Cadeias de caracteres                 ]==== */
+ /* ====================================================================== */
 
-[ \t\n]+               ; /* ignore whitespace */
+"\""                  yy_push_state(X_STRING);
+<X_STRING>"\\"        yy_push_state(X_SPECIAL);
+<X_STRING>'"'{SPACE}'"' ; // Ignore double '"' (concatenation of consecutive strings)
+<X_STRING>"\""        {
+                        yylval.s = new std::string(strlit.str());
+                        strlit.str("");
+                        yy_pop_state();
+                        return tSTRING;
+                      }
+<X_STRING>.           strlit << *yytext;
+
+<X_SPECIAL>n          strlit << '\n'; yy_pop_state();
+<X_SPECIAL>r          strlit << '\r'; yy_pop_state();
+<X_SPECIAL>t          strlit << '\t'; yy_pop_state();
+<X_SPECIAL>"\""       strlit << '"';  yy_pop_state();
+<X_SPECIAL>"\\"       strlit << '\\'; yy_pop_state();
+
+<X_SPECIAL>[0-7]{1,3} {
+                        strlit << (char)(unsigned char)strtoul(yytext, NULL, 8);
+                          yy_pop_state();
+                        }
+<X_SPECIAL>.          strlit << *yytext; yy_pop_state();
+
+  
+  /* ====================================================================== */
+  /* ====[                  Operadores de Expressões                  ]==== */
+  /* ====================================================================== */
+
+">="                   return tGE; 
+"<="                   return tLE; 
+"=="                   return tEQ; 
+"!="                   return tNE; 
+[()]                   return *yytext;
+[+-?]                  return *yytext;
+"~"                    return *yytext;
+[*/%]                  return *yytext;
+[<>]                   return *yytext;
+[=;{}.]                return *yytext; //TODO: check
+
+
+  /* ====================================================================== */
+  /* ====[                      Espaços Brancos                       ]==== */
+  /* ====================================================================== */
+
+[ \t\n\r]+             ; /* ignore whitespace */
+
+  
+  /* ====================================================================== */
+  /* ====[                 Caracteres Não Reconhecidos                ]==== */
+  /* ====================================================================== */
 
 .                      yyerror("Unknown character");
 
