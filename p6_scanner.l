@@ -15,9 +15,10 @@ static std::ostringstream strlit;
 // don't change this
 #define yyerror LexerError
 %}
-%x X_STRING X_COMMENT X_SPECIAL
 
-SPACE [ \t\n\r]*
+SPACE [ \t\n\r]*x
+%x X_STRING X_COMMENT X_SPECIAL X_ZERO
+
 
 %%
 yydebug=1; set_debug(1);
@@ -65,14 +66,14 @@ yydebug=1; set_debug(1);
 ([0-9]*\.[0-9]+|[0-9]+\.[0-9])([Ee]([-+])?[0-9]+)?"T"   {
                          yytext[yyleng-1] = '\0';
                          yylval.t = new cdk::takum3_type::value_type(yytext);
-                         return tTAKUM3;
+                         return tREAL;
                        }
 
   /* ====================================================================== */
   /* ====[                    Símbolos Globais                        ]==== */
   /* ====================================================================== */
 
-"extern"            return tEXTERNAL;
+"extern"            return tEXTERN;
 "forward"           return tFORWARD;
 "public"            return tPUBLIC;
 "auto"              return tAUTO;
@@ -139,7 +140,8 @@ yydebug=1; set_debug(1);
 
 "\""                  yy_push_state(X_STRING);
 <X_STRING>"\\"        yy_push_state(X_SPECIAL);
-<X_STRING>'"'{SPACE}'"' ; // Ignore double '"' (concatenation of consecutive strings)
+<X_STRING>"\""[[:space:]]"\"" ; // Ignore double quotes (concatenation of consecutive strings)
+<X_STRING>"\\0"        yy_push_state(X_ZERO);
 <X_STRING>"\""        {
                         yylval.s = new std::string(strlit.str());
                         strlit.str("");
@@ -160,6 +162,10 @@ yydebug=1; set_debug(1);
                         }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
 
+<X_ZERO>"\""          yy_pop_state();yy_pop_state();
+<X_ZERO>"\""[[:space:]]"\"" ; //-- Ignore double quotes (concatenation of consecutive strings)
+<X_ZERO>.             ; //-- Ignore string after /0
+
   
   /* ====================================================================== */
   /* ====[                  Operadores de Expressões                  ]==== */
@@ -169,12 +175,15 @@ yydebug=1; set_debug(1);
 "<="                   return tLE; 
 "=="                   return tEQ; 
 "!="                   return tNE; 
-[()]                   return *yytext;
+"&&"                   return tAND; 
+"||"                   return tOR; 
+
+[(){}]                 return *yytext;
 [+-?]                  return *yytext;
 "~"                    return *yytext;
 [*/%]                  return *yytext;
 [<>]                   return *yytext;
-[=;{}.]                return *yytext; //TODO: check
+[=;,]                  return *yytext; //TODO: check if \. should be here, also \[\]
 
 
   /* ====================================================================== */
