@@ -76,7 +76,7 @@ yydebug=1; set_debug(1);
 "extern"            return tEXTERN;
 "forward"           return tFORWARD;
 "public"            return tPUBLIC;
-"auto"              return tAUTO;
+"auto"              return tTYPE_AUTO;
 
   /* ====================================================================== */
   /* ====[                 Instrução condicional                      ]==== */
@@ -98,8 +98,8 @@ yydebug=1; set_debug(1);
  /* ====[                     Impressão e Leitura                     ]==== */
  /* ======================================================================= */
 
-"!"                    return tPRINT;
 "!!"                   return tPRINTLN;
+"!"                    return tPRINT;
 "input"                return tREAD;
 
  /* ======================================================================= */
@@ -131,7 +131,7 @@ yydebug=1; set_debug(1);
  /* ====[                     Indentificadores                        ]==== */
  /* ======================================================================= */
 
-[A-Za-z][A-Za-z0-9]*  {yylval.s = new std::string(yytext); return tIDENTIFIER;}
+[A-Za-z][A-Za-z0-9]*  {yylval.s = new std::string(yytext); return tID;}
  
 
  /* ====================================================================== */
@@ -139,9 +139,9 @@ yydebug=1; set_debug(1);
  /* ====================================================================== */
 
 "\""                  yy_push_state(X_STRING);
+<X_STRING>"\\0"        yy_push_state(X_ZERO);
 <X_STRING>"\\"        yy_push_state(X_SPECIAL);
 <X_STRING>"\""[[:space:]]"\"" ; // Ignore double quotes (concatenation of consecutive strings)
-<X_STRING>"\\0"        yy_push_state(X_ZERO);
 <X_STRING>"\""        {
                         yylval.s = new std::string(strlit.str());
                         strlit.str("");
@@ -153,7 +153,7 @@ yydebug=1; set_debug(1);
 <X_SPECIAL>n          strlit << '\n'; yy_pop_state();
 <X_SPECIAL>r          strlit << '\r'; yy_pop_state();
 <X_SPECIAL>t          strlit << '\t'; yy_pop_state();
-<X_SPECIAL>"\""       strlit << '"';  yy_pop_state();
+<X_SPECIAL>"\""       strlit << '\"';  yy_pop_state();
 <X_SPECIAL>"\\"       strlit << '\\'; yy_pop_state();
 
 <X_SPECIAL>[0-7]{1,3} {
@@ -162,8 +162,8 @@ yydebug=1; set_debug(1);
                         }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
 
-<X_ZERO>"\""          yy_pop_state();yy_pop_state();
 <X_ZERO>"\""[[:space:]]"\"" ; //-- Ignore double quotes (concatenation of consecutive strings)
+<X_ZERO>"\""          yy_pop_state();yy_pop_state();
 <X_ZERO>.             ; //-- Ignore string after /0
 
   

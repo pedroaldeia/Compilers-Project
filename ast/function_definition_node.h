@@ -17,16 +17,6 @@ namespace p6 {
     p6::block_node *_block;
 
   public:
-    // void function
-    function_definition_node(int lineno, int qualifier, const std::string &identifier, cdk::sequence_node *arguments,
-                             p6::block_node *block) :
-        cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {
-      std::vector<std::shared_ptr<cdk::basic_type>> inputs;
-      for (size_t i = 0; i < _arguments->size(); i++)
-        inputs.push_back(dynamic_cast<cdk::typed_node *>(_arguments->node(i))->type());
-      type(cdk::functional_type::create(inputs, cdk::primitive_type::create(0, cdk::TYPE_VOID)));
-    }
-
     function_definition_node(int lineno, int qualifier, std::shared_ptr<cdk::basic_type> funType, const std::string &identifier,
                              cdk::sequence_node *arguments, p6::block_node *block) :
         cdk::typed_node(lineno), _qualifier(qualifier), _identifier(identifier), _arguments(arguments), _block(block) {

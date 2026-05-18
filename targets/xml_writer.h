@@ -22,6 +22,11 @@ namespace p6 {
     }
 
   private:
+    void error(int lineno, std::string s) {
+      std::cerr << "error: " << lineno << ": " << s << std::endl;
+    }
+
+  private:
     void openTag(const std::string &tag, int lvl) {
       os() << std::string(lvl, ' ') << '<' << tag << '>' << std::endl;
     }
