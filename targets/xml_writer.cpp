@@ -21,7 +21,8 @@ void p6::xml_writer::do_posit3_node(cdk::posit3_node * const node, int lvl) {
   // EMPTY
 }
 void p6::xml_writer::do_takum3_node(cdk::takum3_node * const node, int lvl) {
-  // EMPTY
+  ASSERT_SAFE_EXPRESSIONS;
+  os() << node->arg();
 }
 void p6::xml_writer::do_not_node(cdk::not_node * const node, int lvl) {
   // EMPTY
@@ -197,7 +198,6 @@ void p6::xml_writer::do_while_node(p6::while_node * const node, int lvl) {
 }
 
 void p6::xml_writer::do_stop_node(p6::stop_node *const node, int lvl) {
-    // TODO:CHECK
     openTag(node, lvl);
     closeTag(node, lvl);
 }
@@ -246,7 +246,8 @@ void p6::xml_writer::do_return_node(p6::return_node *const node, int lvl) {
 }
 
 void p6::xml_writer::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
-  // TODO
+  ASSERT_SAFE_EXPRESSIONS;
+  openTag();
 }
 
 void p6::xml_writer::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
@@ -266,11 +267,11 @@ void p6::xml_writer::do_address_of_node(p6::address_of_node *const node, int lvl
 }
 
 void p6::xml_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
-  // TODO
+  // TODO?
   // Og impl bellow
-  // openTag(node, lvl);
-  // node->argument()->accept(this, lvl + 2);
-  // closeTag(node, lvl);
+  openTag(node, lvl);
+  node->argument()->accept(this, lvl + 2);
+  closeTag(node, lvl);
 }
 
 void p6::xml_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
