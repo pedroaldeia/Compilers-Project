@@ -262,7 +262,15 @@ void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
-  // TODO
+  // if (node->initializer()) {
+  //   node->initializer()->accept(this, lvl + 2);
+  // }
+
+  // if (node->type()->name() == cdk::TYPE_UNSPEC) {
+  //   node->type(node->initializer()->type());
+  // }
+
+  // inserir símbolo com node->identifier() e node->type()
 }
 
 void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
