@@ -24,7 +24,7 @@ SPACE [ \t\n\r]*x
 yydebug=1; set_debug(1);
 
   /* ====================================================================== */
-  /* ====[                      2.2 - COMMENTS                        ]==== */
+  /* ====[                          COMMENTS                          ]==== */
   /* ====================================================================== */
 
 "//".*$                /* match the whole line (it is ignored) */
@@ -139,15 +139,15 @@ yydebug=1; set_debug(1);
  /* ====================================================================== */
 
 "\""                  yy_push_state(X_STRING);
-<X_STRING>"\\0"        yy_push_state(X_ZERO);
+<X_STRING>"\\0"       yy_push_state(X_ZERO);
 <X_STRING>"\\"        yy_push_state(X_SPECIAL);
-<X_STRING>"\""[[:space:]]"\"" ; // Ignore double quotes (concatenation of consecutive strings)
 <X_STRING>"\""        {
                         yylval.s = new std::string(strlit.str());
                         strlit.str("");
                         yy_pop_state();
                         return tSTRING;
                       }
+<X_STRING>"\""[[:space:]]"\"" ; // Ignore double quotes (concatenation of consecutive strings)
 <X_STRING>.           strlit << *yytext;
 
 <X_SPECIAL>n          strlit << '\n'; yy_pop_state();
@@ -162,8 +162,8 @@ yydebug=1; set_debug(1);
                         }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
 
+<X_ZERO>"\""          {yy_pop_state();yy_pop_state();}
 <X_ZERO>"\""[[:space:]]"\"" ; //-- Ignore double quotes (concatenation of consecutive strings)
-<X_ZERO>"\""          yy_pop_state();yy_pop_state();
 <X_ZERO>.             ; //-- Ignore string after /0
 
   
@@ -178,12 +178,12 @@ yydebug=1; set_debug(1);
 "&&"                   return tAND; 
 "||"                   return tOR; 
 
-[(){}]                 return *yytext;
-[+-?]                  return *yytext;
+[(){}\[\]]             return *yytext;
+[-+?]                  return *yytext;
 "~"                    return *yytext;
 [*/%]                  return *yytext;
 [<>]                   return *yytext;
-[=;,]                  return *yytext; //TODO: check if \. should be here, also \[\]
+[=;,]                  return *yytext; //TODO: check if \. should be here
 
 
   /* ====================================================================== */

@@ -24,11 +24,11 @@ namespace p6 {
     /**
      * Constructor for a function call with arguments.
      */
-    function_call_node(int lineno, cdk::expression_node *function, cdk::sequence_node *arguments) :
+    function_call_node(int lineno, const std::string &identifier, cdk::sequence_node *arguments) :
         cdk::expression_node(lineno), _identifier(identifier), _arguments(arguments) {
     }
 
-    cdk::expression_node *identifier() { return _identifier; }
+    std::string identifier() { return _identifier; }
 
     cdk::sequence_node *arguments() { return _arguments; }
 

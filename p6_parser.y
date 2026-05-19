@@ -57,15 +57,15 @@
 %left '*' '/' '%'
 %nonassoc tUNARY
 
-%type <node> stmt program
-%type <sequence> stmts
+%type <node> stmt program block instr
+%type <sequence> stmts instrs opt_instrs 
 %type <expression> expr
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
 %type <type> data_type void_type
 %type <expression> opt_initializer
-%type <sequence> vardecs argdecs exprs opt_exprs
+%type <sequence> vardecs argdecs exprs opt_exprs opt_decls
 %type <node> argdec return
 %type <ids> identifiers
 
@@ -74,16 +74,20 @@
 %}
 %%
 
-program :  tBEGIN decls stmts tEND { 
-     //-- compiler->ast(new p6::program_node(LINE, $2)); 
-     }
+program :  tBEGIN block tEND { compiler->ast(new p6::program_node(LINE, $2)); }
         ;
 
-decls :              decl { $$ = new cdk::sequence_node(LINE, $1); }
-             | decls decl { $$ = new cdk::sequence_node(LINE, $2, $1); }
-             ;
+block   : opt_decls opt_instrs { $$ = new cdk::block_node(LINE, $1); }
+        ;
 
-decl  :        vardec { $$ = $1; }
+decls :      decl { $$ = new cdk::sequence_node(LINE, $1); }
+     | decls decl { $$ = new cdk::sequence_node(LINE, $2, $1); }
+     ;
+
+opt_decls : decls         { $$ = $1; }
+          | /* empty */   { $$ = EMPTY; }
+
+decl  :        vardecs    { $$ = $1; }
              | fundecl    { $$ = $1; }
              | fundef     { $$ = $1; }
              ;
@@ -157,7 +161,21 @@ stmts : stmt       { $$ = new cdk::sequence_node(LINE, $1); }
       | stmts stmt { $$ = new cdk::sequence_node(LINE, $2, $1); }
       ;
 
-stmt : expr ';'                         { $$ = new p6::evaluation_node(LINE, $1); }
+stmt : instr       { $$ = $1; }
+     | decl        { $$ = $1; }
+     | /* empty */ { $$ = EMPTY; }
+     ;
+
+opt_instrs: 
+       instrs      { $$ = $1; } 
+     | /* empty */ { $$ = EMPTY; }
+
+
+instrs: instr        { $$ = new cdk::sequence_node(LINE, $1); }
+      | instrs instr { $$ = new cdk::sequence_node(LINE, $2, $1); }
+
+instr:
+     expr ';'                         { $$ = new p6::evaluation_node(LINE, $1); }
 
      /* PRINTING */
      | expr tPRINT                      { $$ = new p6::print_node(LINE, new cdk::sequence_node(LINE, $1), false); }
@@ -175,21 +193,18 @@ stmt : expr ';'                         { $$ = new p6::evaluation_node(LINE, $1)
      /* CONDITIONS */
      | tIF '(' expr ')' stmt %prec tIFX { $$ = new p6::if_node(LINE, $3, $5); }
      | tIF '(' expr ')' stmt elif       { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
-    
-     /* BLOCKS */
-     | '{' stmts '}'                    { $$ = $2; }
      ;
 
-elif : tELIF '(' expr ')' elif          { $$ = new p6::if_else_node(LINE, $3, $5); } 
-     | tELSE stmt                       { $$ = $2; }
-     | tELIF '(' expr ')' stmt          { $$ = new p6::if_else_node(LINE, $3, $5); }
+elif : tELIF '(' expr ')' '{' block '}' elif { $$ = new p6::if_else_node(LINE, $3, $6, $8); } 
+     | tELIF '(' expr ')' '{' block '}'      { $$ = new p6::if_node(LINE, $3, $6); }
+     | tELSE '{' block '}'                   { $$ = $3; }
 
 expr : 
      /* EXPRESSION DELIMITERS */
       '(' expr ')'           { $$ = $2; }
      
      /* NUMBERS AND STRINGS */
-     | tINTEGER              { tINTEGER $$ = new cdk::balanced3_node(LINE, $1); }
+     | tINTEGER              { $$ = new cdk::balanced3_node(LINE, $1); }
      | tREAL                 { $$ = new cdk::takum3_node(LINE, $1); delete $1; }
      | tSTRING               { $$ = new cdk::string_node(LINE, *$1); delete $1; }
      | tNULL                 { $$ = new p6::null_node(LINE); }
@@ -199,7 +214,7 @@ expr :
      | '+' expr %prec tUNARY { $$ = new cdk::unary_plus_node(LINE, $2); }
      | '~' expr %prec tUNARY { $$ = new cdk::not_node(LINE, $2); }
 
-     /* ARITHMETIC EXPRESSIONS */
+     /* ARITHMETIC EXPRESSIONS */opt_decls
      | expr '+' expr         { $$ = new cdk::add_node(LINE, $1, $3); }
      | expr '-' expr         { $$ = new cdk::sub_node(LINE, $1, $3); }
      | expr '*' expr         { $$ = new cdk::mul_node(LINE, $1, $3); }
