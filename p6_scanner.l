@@ -66,7 +66,7 @@ yydebug=1; set_debug(1);
 ([0-9]*\.[0-9]+|[0-9]+\.[0-9])([Ee]([-+])?[0-9]+)?"T"   {
                          yytext[yyleng-1] = '\0';
                          yylval.t = new cdk::takum3_type::value_type(yytext);
-                         return tREAL;
+                         return tTAKUM;
                        }
 
   /* ====================================================================== */

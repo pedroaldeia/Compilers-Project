@@ -34,12 +34,15 @@
   cdk::sequence_node                *sequence;
   cdk::expression_node              *expression; /* expression nodes */
   cdk::lvalue_node                  *lvalue;
-  std::vector<std::string>          *ids;
+//   std::vector<std::string>          *ids;
   p6::block_node                    *block; /* block nodes */
+  std::vector<std::shared_ptr<cdk::basic_type>> *types;
+  std::shared_ptr<cdk::functional_type> ftype;
 };
 
 %token <i> tINTEGER
-%token <b> tREAL
+%token <b> tBALANCED
+%token <t> tTAKUM
 %token <s> tID tSTRING
 %token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT tTYPE_POINTER
 %token tPUBLIC tPRIVATE
@@ -65,11 +68,13 @@
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
-%type <type> data_type void_type func_type
+%type <type> data_type void_type
 %type <expression> opt_initializer
-%type <sequence> vardecs argdecs exprs opt_exprs opt_decls data_types
+%type <sequence> vardecs argdecs exprs opt_exprs opt_decls
 %type <node> argdec return
 %type <block> block
+%type <types> data_types
+%type <ftype> func_type
 
 %{
 //-- The rules below will be included in yyparse, the main parsing function.
@@ -121,7 +126,7 @@ data_type    : tTYPE_STRING                     { $$ = cdk::primitive_type::crea
              | tTYPE_INT                        { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
              | tTYPE_REAL                       { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
              | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); };
-             | func_type                        { $$ = cdk::functional_type::create($1); };
+             /* | func_type                        { $$ = cdk::functional_type::create($1); }; */
              ;
 
 opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not NIL */ }
@@ -131,21 +136,20 @@ opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not N
 void_type   : tTYPE_VOID { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
             ;
 
-func_type   : data_type '<' '>'            { $$ = new cdk::sequence_node(LINE, $1); };
-            | data_type '<' data_types '>' { $$ = new cdk::sequence_node(LINE, $3, $1); };
+func_type   : data_type '<' '>' { $$ = cdk::functional_type::create($1); }
+            | data_type '<' data_types '>' { $$ = cdk::functional_type::create(*$3, $1); delete $3; }
             ;
 
-data_types  : /* empty */         { $$ = new cdk::sequence_node(LINE);  }
-            |          data_type  { $$ = new cdk::sequence_node(LINE, $1);     }
-            | data_types ',' data_type  { $$ = new cdk::sequence_node(LINE, $3, $1); }
+data_types  : data_type { $$ = new std::vector<std::shared_ptr<cdk::basic_type>>(); $$->push_back($1); }
+            | data_types ',' data_type { $$ = $1; $$->push_back($3); }
             ;
              
 fundecl  :          func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
          | tPUBLIC  func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
          |          tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
          | tPUBLIC  tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
-         |          void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
-         | tPUBLIC  void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, $2); }
+         |          void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
+         | tPUBLIC  void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, cdk::functional_type::create($2)); }
          ;
 
 fundef   :         func_type  tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, $1, *$2, $4, $6); }
@@ -165,7 +169,7 @@ argdec   : data_type tID { $$ = new p6::variable_declaration_node(LINE, tPRIVATE
          ;
 
 return   : tRETURN             ';' { $$ = new p6::return_node(LINE, nullptr); }
-         | tRETURN exprs ';' { $$ = new p6::return_node(LINE, new p6::tuple_node(LINE, $2)); }
+         | tRETURN expr ';' { $$ = new p6::return_node(LINE, $2); }
          ;
 
 instrs: instr        { $$ = new cdk::sequence_node(LINE, $1); }
@@ -202,8 +206,8 @@ expr :
       '(' expr ')'           { $$ = $2; }
      
      /* NUMBERS AND STRINGS */
-     | tINTEGER              { $$ = new cdk::balanced3_node(LINE, $1); }
-     | tREAL                 { $$ = new cdk::takum3_node(LINE, $1); delete $1; }
+     | tBALANCED { $$ = new cdk::balanced3_node(LINE, *$1); delete $1; }
+     | tTAKUM    { $$ = new cdk::takum3_node(LINE, *$1); delete $1; }
      | tSTRING               { $$ = new cdk::string_node(LINE, *$1); delete $1; }
      | tNULL                 { $$ = new p6::null_node(LINE); }
      
