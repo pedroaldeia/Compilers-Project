@@ -35,6 +35,7 @@
   cdk::expression_node              *expression; /* expression nodes */
   cdk::lvalue_node                  *lvalue;
   std::vector<std::string>          *ids;
+  p6::block_node                    *block; /* block nodes */
 };
 
 %token <i> tINTEGER
@@ -58,17 +59,17 @@
 %left '*' '/' '%'
 %nonassoc tUNARY
 
-%type <node> program block instr
+%type <node> program instr
 %type <sequence> instrs opt_instrs 
 %type <expression> expr
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
-%type <type> data_type void_type
+%type <type> data_type void_type func_type
 %type <expression> opt_initializer
-%type <sequence> vardecs argdecs exprs opt_exprs opt_decls
+%type <sequence> vardecs argdecs exprs opt_exprs opt_decls data_types
 %type <node> argdec return
-%type <ids> identifiers
+%type <block> block
 
 %{
 //-- The rules below will be included in yyparse, the main parsing function.
@@ -110,51 +111,49 @@ vardec       : tPUBLIC  data_type tID  opt_initializer {
              | tPUBLIC tID opt_initializer                 {
                     $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC), *$2, $3);
              }
-          //    | tPUBLIC  tTYPE_AUTO identifiers '=' exprs 
-          //    {
-          //           $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC), *$3, $5);
-          //    }
-          //    | tTYPE_AUTO identifiers '=' exprs {
-          //           $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC), *$2, $4);
-          //    };
              ;
 
 vardecs      : vardec ';'         { $$ = new cdk::sequence_node(LINE, $1);     }
              | vardecs vardec ';' { $$ = new cdk::sequence_node(LINE, $2, $1); }
              ;
-
-identifiers  : tID { $$ = new std::vector<std::string>(); $$->push_back(*$1); delete $1; }
-	        | identifiers ',' tID { $$ = $1; $$->push_back(*$3); delete $3; }
-             ;
              
 data_type    : tTYPE_STRING                     { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);  }
              | tTYPE_INT                        { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
              | tTYPE_REAL                       { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
-             | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); }
-             | tTYPE_POINTER '<' tTYPE_AUTO '>' { $$ = cdk::reference_type::create(4, nullptr); }
+             | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); };
+             | func_type                        { $$ = cdk::functional_type::create($1); };
              ;
-       
+
 opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not NIL */ }
                  | '=' expr     { $$ = $2; }
                  ;
        
-void_type   : tTYPE_VOID { $$ = cdk::functional_type::create(nullptr, cdk::TYPE_VOID);   }
+void_type   : tTYPE_VOID { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
+            ;
+
+func_type   : data_type '<' '>'            { $$ = new cdk::sequence_node(LINE, $1); };
+            | data_type '<' data_types '>' { $$ = new cdk::sequence_node(LINE, $3, $1); };
+            ;
+
+data_types  : /* empty */         { $$ = new cdk::sequence_node(LINE);  }
+            |          data_type  { $$ = new cdk::sequence_node(LINE, $1);     }
+            | data_types ',' data_type  { $$ = new cdk::sequence_node(LINE, $3, $1); }
             ;
              
-fundecl  :          data_type  tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
-         | tPUBLIC  data_type  tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
-         |          tTYPE_AUTO tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
-         | tPUBLIC  tTYPE_AUTO tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
-         |          void_type  tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
-         | tPUBLIC  void_type  tID '(' argdecs ')' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, $2); }
+fundecl  :          func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
+         | tPUBLIC  func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
+         |          tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
+         | tPUBLIC  tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
+         |          void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
+         | tPUBLIC  void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, $2); }
          ;
 
-fundef   :         data_type  tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, $1, *$2, $4, $6); }
-         | tPUBLIC data_type  tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  $2, *$3, $5, $7); }
-         |         tTYPE_AUTO tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, nullptr, *$2, $4, $6); }
-         | tPUBLIC tTYPE_AUTO tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  nullptr, *$3, $5, $7); }
-         |         void_type  tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, $1, *$2, $4, $6); }
-         | tPUBLIC void_type  tID '(' argdecs ')' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  $2, *$3, $5, $7); }
+fundef   :         func_type  tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, $1, *$2, $4, $6); }
+         | tPUBLIC func_type  tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  $2, *$3, $5, $7); }
+         |         tTYPE_AUTO tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, nullptr, *$2, $4, $6); }
+         | tPUBLIC tTYPE_AUTO tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  nullptr, *$3, $5, $7); }
+         |         void_type  tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPRIVATE, $1, *$2, $4, $6); }
+         | tPUBLIC void_type  tID '<' argdecs '>' block { $$ = new p6::function_definition_node(LINE, tPUBLIC,  $2, *$3, $5, $7); }
          ;
 
 argdecs  : /* empty */         { $$ = new cdk::sequence_node(LINE);  }
