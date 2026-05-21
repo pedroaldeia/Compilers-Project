@@ -135,14 +135,15 @@ opt_vardecs : vardecs         { $$ = $1; }
 data_type    : tTYPE_STRING                     { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);  }
              | tTYPE_INT                        { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
              | tTYPE_REAL                       { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
-             | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); };
+             | '[' data_type ']'                { $$ = cdk::reference_type::create(4, $2); };
              ;
 
-opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not NIL */ }
+opt_initializer  : /* empty */  { $$ = nullptr; /* must be nullptr, not NIL */ }
                  | '=' expr     { $$ = $2; }
                  ;
        
-void_type   : tTYPE_VOID { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
+void_type   : tTYPE_VOID        { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
+            | '[' void_type ']' { $$ = $2; }
             ;
 
 func_type   : data_type '<' '>' { $$ = cdk::functional_type::create($1); }
@@ -274,7 +275,8 @@ expr :
      ;
 
 lvalue : tID                 { $$ = new cdk::variable_node(LINE, $1); }
-     ;
+       | expr '[' expr ']'   { $$ = new p6::index_node(LINE, $1, $3); }
+       ;
 
 opt_exprs: /* empty */       { $$ = EMPTY; }
          | exprs             { $$ = $1; }
