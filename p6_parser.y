@@ -192,9 +192,8 @@ instr:
      | return     { $$ = $1; }
 
      /* CONDITIONS */
-     // TODO: check instr or block???
-     | tIF '(' expr ')' instr %prec tIFX { $$ = new p6::if_node(LINE, $3, $5); }
-     | tIF '(' expr ')' instr elif       { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
+     | tIF '(' expr ')' block %prec tIFX { $$ = new p6::if_node(LINE, $3, $5); }
+     | tIF '(' expr ')' block elif       { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
      ;
 
 elif : tELIF '(' expr ')' '{' block '}' elif { $$ = new p6::if_else_node(LINE, $3, $6, $8); } 
