@@ -16,14 +16,16 @@ void p6::xml_writer::do_double_node(cdk::double_node * const node, int lvl) {
   process_literal(node, lvl);
 }
 void p6::xml_writer::do_balanced3_node(cdk::balanced3_node * const node, int lvl) {
-  // process_literal(node, lvl);
+  openTag(node, lvl);
+  closeTag(node, lvl);
 }
 void p6::xml_writer::do_takum3_node(cdk::takum3_node * const node, int lvl) {
-  // TODO: check
-  // ASSERT_SAFE_EXPRESSIONS;
-  // os() << node->arg();
-  // or this?
-  // process_literal(node, lvl);
+  openTag(node, lvl);
+  closeTag(node, lvl);
+}
+
+void p6::xml_writer::do_posit3_node(cdk::posit3_node * const node, int lvl) {
+  // EMPTY
 }
 void p6::xml_writer::do_not_node(cdk::not_node * const node, int lvl) {
   do_unary_operation(node, lvl);

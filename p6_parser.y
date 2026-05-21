@@ -81,7 +81,7 @@
 %}
 %%
 
-program :  tBEGIN block tEND { compiler->ast(new p6::program_node(LINE, $2)); }
+program :  tBEGIN opt_decls opt_instrs tEND { compiler->ast(new p6::program_node(LINE, new p6::block_node(LINE, $2, $3))); }
         ;
 
 block   : '{' opt_decls opt_instrs '}' { $$ = new p6::block_node(LINE, $2, $3); }

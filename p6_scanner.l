@@ -56,7 +56,7 @@ yydebug=1; set_debug(1);
 
 0|[1-9][0-9]*         {
                         yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 10)); 
-                        return tINTEGER;
+                        return tBALANCED;
                       }
 
   /* ====================================================================== */
