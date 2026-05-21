@@ -34,13 +34,11 @@
   cdk::sequence_node                *sequence;
   cdk::expression_node              *expression; /* expression nodes */
   cdk::lvalue_node                  *lvalue;
-//   std::vector<std::string>          *ids;
   p6::block_node                    *block; /* block nodes */
   std::vector<std::shared_ptr<cdk::basic_type>> *types;
   std::shared_ptr<cdk::functional_type> ftype;
 };
 
-%token <i> tINTEGER
 %token <b> tBALANCED
 %token <t> tTAKUM
 %token <s> tID tSTRING
@@ -126,7 +124,6 @@ data_type    : tTYPE_STRING                     { $$ = cdk::primitive_type::crea
              | tTYPE_INT                        { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
              | tTYPE_REAL                       { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
              | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); };
-             /* | func_type                        { $$ = cdk::functional_type::create($1); }; */
              ;
 
 opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not NIL */ }
@@ -185,9 +182,9 @@ instr:
      /* CYCLES */
      | tWHILE '(' expr ')' instr        { $$ = new p6::while_node(LINE, $3, $5); }
      | tNEXT                            { $$ = new p6::next_node(LINE); }
-     | tNEXT tINTEGER                   { $$ = new p6::next_node(LINE, $2); }
+     | tNEXT tBALANCED                   { $$ = new p6::next_node(LINE, $2->to_int()); }
      | tSTOP                            { $$ = new p6::stop_node(LINE);  }
-     | tSTOP tINTEGER                   { $$ = new p6::stop_node(LINE, $2);  }
+     | tSTOP tBALANCED                   { $$ = new p6::stop_node(LINE, $2->to_int());  }
 
      | return     { $$ = $1; }
 
@@ -205,8 +202,8 @@ expr :
       '(' expr ')'           { $$ = $2; }
      
      /* NUMBERS AND STRINGS */
-     | tBALANCED { $$ = new cdk::balanced3_node(LINE, *$1); delete $1; }
-     | tTAKUM    { $$ = new cdk::takum3_node(LINE, *$1); delete $1; }
+     | tBALANCED             { $$ = new cdk::balanced3_node(LINE, *$1); delete $1; }
+     | tTAKUM                { $$ = new cdk::takum3_node(LINE, *$1); delete $1; }
      | tSTRING               { $$ = new cdk::string_node(LINE, *$1); delete $1; }
      | tNULL                 { $$ = new p6::null_node(LINE); }
      
