@@ -47,10 +47,16 @@ yydebug=1; set_debug(1);
   /* ====[                         Inteiros                           ]==== */
   /* ====================================================================== */
   
-0[0-8]+               yylval.i = std::stoi(yytext, NULL, 9); return tINTEGER;
+0[0-8]+               { 
+                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 9));
+                        return tBALANCED;
+                      }
 0[1-9]+               yyerror("Invalid base 9 number.");
 
-0t[-0+]               yylval.i = strtoul(yytext, NULL, 3); return tINTEGER;
+0t[-0+]                { 
+                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 3));
+                        return tBALANCED;
+                      }
 0t[1-9]               yyerror("Invalid base 3 number.");
 
 0|[1-9][0-9]*         {
