@@ -57,6 +57,7 @@
 %left '+' '-'
 %left '*' '/' '%'
 %nonassoc tUNARY
+%left tPRINT tPRINTLN
 
 %type <node> program instr
 %type <sequence> instrs opt_instrs 
@@ -77,7 +78,10 @@
 %}
 %%
 
-program :  tBEGIN opt_decls opt_instrs tEND { compiler->ast(new p6::program_node(LINE, new p6::block_node(LINE, $2, $3))); }
+program :  opt_decls tBEGIN opt_decls opt_instrs tEND { 
+              cdk::sequence_node *all_decls = new cdk::sequence_node(LINE, $3, $1);
+              compiler->ast(new p6::program_node(LINE, new p6::block_node(LINE, all_decls, $4))); 
+            }
         ;
 
 block   : '{' opt_decls opt_instrs '}' { $$ = new p6::block_node(LINE, $2, $3); }
@@ -242,7 +246,7 @@ expr :
      | expr tOR expr         { $$ = new cdk::or_node (LINE, $1, $3); }
 
      /* LEFT VALUES */
-     | lvalue                { $$ = new cdk::rvalue_node(LINE, $1); }
+     | lvalue                { std::cout<<"here";$$ = new cdk::rvalue_node(LINE, $1); }
      
      /* ASSIGNMENTS */
      | lvalue '=' expr       { $$ = new cdk::assignment_node(LINE, $1, $3); }
