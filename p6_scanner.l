@@ -16,7 +16,6 @@ static std::ostringstream strlit;
 #define yyerror LexerError
 %}
 
-SPACE [ \t\n\r]*x
 %x X_STRING X_COMMENT X_SPECIAL X_ZERO X_STRING_COMMENT
 
 
@@ -181,6 +180,7 @@ yydebug=1; set_debug(1);
   /* ====[                  Operadores de Expressões                  ]==== */
   /* ====================================================================== */
 
+"->"                   return tARROW;
 ">="                   return tGE; 
 "<="                   return tLE; 
 "=="                   return tEQ; 
