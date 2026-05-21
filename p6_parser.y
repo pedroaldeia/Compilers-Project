@@ -180,7 +180,7 @@ instr:
      | expr tPRINTLN                    { $$ = new p6::print_node(LINE, new cdk::sequence_node(LINE, $1), true); }
      
      /* CYCLES */
-     | tWHILE '(' expr ')' instr        { $$ = new p6::while_node(LINE, $3, $5); }
+     | tWHILE '(' expr ')' block        { $$ = new p6::while_node(LINE, $3, $5); }
      | tNEXT                            { $$ = new p6::next_node(LINE); }
      | tNEXT tBALANCED                   { $$ = new p6::next_node(LINE, $2->to_int()); }
      | tSTOP                            { $$ = new p6::stop_node(LINE);  }
