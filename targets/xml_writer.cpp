@@ -252,7 +252,7 @@ void p6::xml_writer::do_return_node(p6::return_node *const node, int lvl) {
 
 void p6::xml_writer::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-  if (_inFunctionBody || _inFunctionArgs) { // TODO: wth is this
+  if (_inFunctionBody || _inFunctionArgs) {
     error(node->lineno(), "cannot define function in body or in args");
     return;
   }
@@ -285,6 +285,7 @@ void p6::xml_writer::do_function_declaration_node(p6::function_declaration_node 
   }
 
   reset_new_symbol();
+  _inFunctionBody = true;
 
   os() << std::string(lvl, ' ') << "<" << node->label() << " name='" << node->identifier() << "' qualifier='"
       << node->qualifier() << "' type='" << cdk::to_string(node->type()) << "'>" << std::endl;
@@ -295,7 +296,7 @@ void p6::xml_writer::do_function_declaration_node(p6::function_declaration_node 
   //   node->arguments()->accept(this, lvl + 4);
   //   _symtab.pop();
   // }
-  closeTag("arguments", lvl);
+  // closeTag("arguments", lvl);
   closeTag(node, lvl);
 }
 
