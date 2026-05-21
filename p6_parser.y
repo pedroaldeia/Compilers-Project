@@ -191,13 +191,19 @@ instr:
      | return     { $$ = $1; }
 
      /* CONDITIONS */
-     | tIF '(' expr ')' block %prec tIFX { $$ = new p6::if_node(LINE, $3, $5); }
-     | tIF '(' expr ')' block elif       { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
+     | tIF '(' expr ')' block          { $$ = new p6::if_node(LINE, $3, $5); }
+     | tIF '(' expr ')' block elif     { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
+     | tIF '(' expr ')' instr          { $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); }
+     | tIF '(' expr ')' instr elif     { $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); }
      ;
 
-elif : tELIF '(' expr ')' '{' block '}' elif { $$ = new p6::if_else_node(LINE, $3, $6, $8); } 
-     | tELIF '(' expr ')' '{' block '}'      { $$ = new p6::if_node(LINE, $3, $6); }
-     | tELSE '{' block '}'                   { $$ = $3; }
+elif : tELIF '(' expr ')' block  elif  { $$ = new p6::if_else_node(LINE, $3, $5, $6); } 
+     | tELIF '(' expr ')' instr  elif  { $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); } 
+     | tELIF '(' expr ')' block        { $$ = new p6::if_node(LINE, $3, $5); }
+     | tELIF '(' expr ')' instr        { $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); }
+     | tELSE              block        { $$ = $2; }
+     | tELSE              instr        { $$ = new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $2)); }
+     ;
 
 expr : 
      /* EXPRESSION DELIMITERS */
@@ -260,8 +266,10 @@ lvalue : tID                 { $$ = new cdk::variable_node(LINE, $1); }
 
 opt_exprs: /* empty */       { $$ = EMPTY; }
          | exprs             { $$ = $1; }
+         ;
 
 exprs: expr                  { $$ = new cdk::sequence_node(LINE, $1); }
      | exprs ',' expr        { $$ = new cdk::sequence_node(LINE, $3, $1); }
+     ;
 
 %%
