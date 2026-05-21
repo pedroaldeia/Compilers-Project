@@ -53,7 +53,7 @@ yydebug=1; set_debug(1);
                       }
 0[1-9]+               yyerror("Invalid base 9 number.");
 
-0t[-0+]                { 
+0t[-0+]*              { 
                         yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 3));
                         return tBALANCED;
                       }

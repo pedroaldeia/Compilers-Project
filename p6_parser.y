@@ -26,7 +26,6 @@
   std::shared_ptr<cdk::basic_type> type;        /* expression type */
   //-- don't change *any* of these --- END!
 
-  int                                i;          /* integer value */
   cdk::takum3_type::value_type      *t;          /* takum3 value  */
   cdk::balanced3_type::value_type   *b;          /* balanced3 value */
   std::string                       *s;          /* symbol name or string literal */
@@ -51,7 +50,6 @@
 %token tBEGIN tEND
 %token tSIZEOF tNULL
 
-%nonassoc tIFX
 %nonassoc tELSE
 
 %right '='
@@ -113,6 +111,12 @@ vardec       : tPUBLIC  data_type tID  opt_initializer {
                }
              | tPUBLIC tID opt_initializer                 {
                     $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC), *$2, $3);
+             }
+             | tPUBLIC tTYPE_AUTO tID '=' expr {
+                    $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC),  *$3, $5);
+             }
+             | tTYPE_AUTO tID '=' expr {
+               $$ = new p6::variable_declaration_node(LINE, tPRIVATE, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC),  *$2, $4);
              }
              ;
 
@@ -250,7 +254,7 @@ expr :
      | tSIZEOF '(' expr ')'  { $$ = new p6::sizeof_node(LINE, $3); }
 
      /* FUNCTION CALLS */
-     | tID '(' opt_exprs ')'{ $$ = new p6::function_call_node(LINE, *$1, $3); }
+     | tID '(' opt_exprs ')' { $$ = new p6::function_call_node(LINE, *$1, $3); }
 
      /* MEMORY ALLOCATIONS */
      | '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $2); }
