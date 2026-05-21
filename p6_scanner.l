@@ -17,7 +17,7 @@ static std::ostringstream strlit;
 %}
 
 SPACE [ \t\n\r]*x
-%x X_STRING X_COMMENT X_SPECIAL X_ZERO
+%x X_STRING X_COMMENT X_SPECIAL X_ZERO X_STRING_COMMENT
 
 
 %%
@@ -30,7 +30,6 @@ yydebug=1; set_debug(1);
 "//".*$                /* match the whole line (it is ignored) */
 
 "/*"                   yy_push_state(X_COMMENT);
-<X_COMMENT>"/*"        yy_push_state(X_COMMENT);
 <X_COMMENT>"*/"        yy_pop_state();
 <X_COMMENT>.|"\n"      ;  /* ignore inside comments */
 
@@ -148,6 +147,7 @@ yydebug=1; set_debug(1);
                         return tSTRING;
                       }
 <X_STRING>"\""[[:space:]]"\"" ; // Ignore double quotes (concatenation of consecutive strings)
+<X_STRING>"\""[[:space:]]"/*" yy_push_state(X_STRING_COMMENT); yy_push_state(X_COMMENT);
 <X_STRING>.           strlit << *yytext;
 
 <X_SPECIAL>n          strlit << '\n'; yy_pop_state();
@@ -161,6 +161,9 @@ yydebug=1; set_debug(1);
                           yy_pop_state();
                         }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
+
+<X_STRING_COMMENT>[[:space:]]"\"" yy_pop_state(); // Ignore from end of comment to start of consecutive string 
+<X_STRING_COMMENT>.|\n            yy_pop_state(); yy_pop_state(); // Leave string construction because there is no consecutive string
 
 <X_ZERO>"\""          {yy_pop_state();yy_pop_state();}
 <X_ZERO>"\""[[:space:]]"\"" ; //-- Ignore double quotes (concatenation of consecutive strings)

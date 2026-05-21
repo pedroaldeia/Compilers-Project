@@ -8,3 +8,4 @@ p6_parser.tab.c
 p6_scanner.cpp
 all_nodes.h
 visitor_decls.h
+run_xml.sh

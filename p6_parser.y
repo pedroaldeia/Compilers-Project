@@ -126,7 +126,6 @@ data_type    : tTYPE_STRING                     { $$ = cdk::primitive_type::crea
              | tTYPE_INT                        { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
              | tTYPE_REAL                       { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
              | tTYPE_POINTER '[' data_type ']'  { $$ = cdk::reference_type::create(4, $3); };
-             /* | func_type                        { $$ = cdk::functional_type::create($1); }; */
              ;
 
 opt_initializer  : /* empty */         { $$ = nullptr; /* must be nullptr, not NIL */ }
