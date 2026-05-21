@@ -16,7 +16,7 @@ namespace p6 {
 
   public:
     xml_writer(std::shared_ptr<cdk::compiler> compiler, cdk::symbol_table<p6::symbol> &symtab) :
-        basic_ast_visitor(compiler), _symtab(symtab), _inFunctionArgs(false), _inFunctionBody(false), _function(nullptr) {
+        basic_ast_visitor(compiler), _symtab(symtab) {
     }
 
   public:
