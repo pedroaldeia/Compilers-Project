@@ -191,8 +191,8 @@ instr:
      expr ';'                         { $$ = new p6::evaluation_node(LINE, $1); }
 
      /* PRINTING */
-     | expr tPRINT                      { $$ = new p6::print_node(LINE, new cdk::sequence_node(LINE, $1), false); }
-     | expr tPRINTLN                    { $$ = new p6::print_node(LINE, new cdk::sequence_node(LINE, $1), true); }
+     | exprs tPRINT                     { $$ = new p6::print_node(LINE, $1, false); }
+     | exprs tPRINTLN                   { $$ = new p6::print_node(LINE, $1, true); }
      
      /* CYCLES */
      | tWHILE '(' expr ')' block        { $$ = new p6::while_node(LINE, $3, $5); }
