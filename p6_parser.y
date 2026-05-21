@@ -154,12 +154,12 @@ data_types  : data_type { $$ = new std::vector<std::shared_ptr<cdk::basic_type>>
             | data_types ',' data_type { $$ = $1; $$->push_back($3); }
             ;
              
-fundecl  :          func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
-         | tPUBLIC  func_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
-         |          tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
-         | tPUBLIC  tTYPE_AUTO tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
-         |          void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
-         | tPUBLIC  void_type  tID '<' argdecs '>' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, cdk::functional_type::create($2)); }
+fundecl  :          func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
+         | tPUBLIC  func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
+         |          tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
+         | tPUBLIC  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
+         |          void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
+         | tPUBLIC  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, cdk::functional_type::create($2)); }
          | tFORWARD func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tFORWARD, *$3, $2); }
          | tFORWARD void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tFORWARD, *$3, cdk::functional_type::create($2)); }
          ;
