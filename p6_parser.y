@@ -212,6 +212,7 @@ return    : tRETURN      ';'            { $$ = new p6::return_node(LINE, nullptr
 
 instrs    : instr                       { $$ = new cdk::sequence_node(LINE, $1); }
           | instrs instr                { $$ = new cdk::sequence_node(LINE, $2, $1); }
+          ;
 
 instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1); }
      
@@ -265,7 +266,7 @@ expr :    /* EXPRESSION DELIMITERS */
           | expr '/' expr         { $$ = new cdk::div_node(LINE, $1, $3); }
           | expr '%' expr         { $$ = new cdk::mod_node(LINE, $1, $3); }
 
-          /* Lp6ICAL EXPRESSIONS */
+          /* LOGICAL EXPRESSIONS */
           | expr '<' expr         { $$ = new cdk::lt_node(LINE, $1, $3); }
           | expr '>' expr         { $$ = new cdk::gt_node(LINE, $1, $3); }
           | expr tGE expr         { $$ = new cdk::ge_node(LINE, $1, $3); }
