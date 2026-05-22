@@ -124,7 +124,7 @@ vardec    : tPUBLIC  data_type tID  opt_initializer {
                $$ = new p6::variable_declaration_node(LINE, tPUBLIC, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC),  *$3, $5);
           }
           | tTYPE_AUTO tID '=' expr {
-          $$ = new p6::variable_declaration_node(LINE, tPRIVATE, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC),  *$2, $4);
+               $$ = new p6::variable_declaration_node(LINE, tPRIVATE, cdk::primitive_type::create(0, cdk::TYPE_UNSPEC),  *$2, $4);
           }
           ;
 
@@ -230,22 +230,14 @@ instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1)
           | tIF '(' expr ')' block elif { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
           | tIF '(' expr ')' instr      { $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); }
           | tIF '(' expr ')' instr elif { $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); }
+          | block                       { $$ = $1; }
           ;
 
-elif      : tELIF '(' expr ')' block  elif  { 
-               $$ = new p6::if_else_node(LINE, $3, $5, $6); 
-          } 
-          | tELIF '(' expr ')' instr  elif  { 
+elif      : tELIF '(' expr ')' instr  elif  { 
                $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); 
-          } 
-          | tELIF '(' expr ')' block        { 
-               $$ = new p6::if_node(LINE, $3, $5); 
           }
           | tELIF '(' expr ')' instr        { 
                $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); 
-          }
-          | tELSE              block        { 
-               $$ = $2; 
           }
           | tELSE              instr        { 
                $$ = new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $2)); 

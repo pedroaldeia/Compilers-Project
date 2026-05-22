@@ -11,13 +11,12 @@ namespace p6 {
   class xml_writer: public basic_ast_visitor {
     cdk::symbol_table<p6::symbol> &_symtab;
 
-    bool _inFunctionArgs, _inFunctionBody;
+    bool _inFunctionBody;
     std::shared_ptr<p6::symbol> _function; // for keeping track of the current function and its arguments
 
   public:
     xml_writer(std::shared_ptr<cdk::compiler> compiler, cdk::symbol_table<p6::symbol> &symtab) :
-        basic_ast_visitor(compiler), _symtab(symtab) {
-    }
+      basic_ast_visitor(compiler), _symtab(symtab), _inFunctionBody(false), _function(nullptr) {}
 
   public:
     ~xml_writer() {
