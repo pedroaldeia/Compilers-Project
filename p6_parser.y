@@ -164,11 +164,14 @@ data_types
 
 fundecl   :          func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, $1); }
           | tPUBLIC  func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
-          |          tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
-          | tPUBLIC  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, nullptr); }
-          |          void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
-          | tPUBLIC  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC, *$3, cdk::functional_type::create($2)); }
+          | tEXTERN  func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, $2); }
           | tFORWARD func_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tFORWARD, *$3, $2); }
+          |          tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
+          | tPUBLIC  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, nullptr); }
+          | tEXTERN  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, nullptr); }
+          |          void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
+          | tPUBLIC  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, cdk::functional_type::create($2)); }
+          | tEXTERN  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, cdk::functional_type::create($2)); }
           | tFORWARD void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tFORWARD, *$3, cdk::functional_type::create($2)); }
           ;
 
