@@ -61,7 +61,7 @@
 %left tPRINT tPRINTLN
 
 %type <node> program instr
-%type <sequence> instrs opt_instrs 
+%type <sequence> instrs opt_instrs file
 %type <expression> expr
 %type <lvalue> lvalue
 %type <sequence> decls
@@ -79,8 +79,14 @@
 %}
 %%
 
+file      : /* empty */   { compiler->ast($$ = EMPTY); }
+          | decls         { compiler->ast($$ = $1); }
+          | decls program { compiler->ast($$ = new cdk::sequence_node(LINE, $2, $1)); }
+          |       program { compiler->ast($$ = new cdk::sequence_node(LINE, $1)); }
+          ;
+
 program   :  opt_decls tBEGIN opt_vardecs opt_instrs tEND { 
-           compiler->ast(new p6::program_node(LINE, new p6::block_node(LINE, $3, $4))); 
+            $$ = new p6::program_node(LINE, new p6::block_node(LINE, $3, $4)); 
           }
           ;
 
