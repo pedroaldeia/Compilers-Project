@@ -51,7 +51,7 @@ namespace p6 {
     }
     template<typename T>
     void process_balanced3_literal(cdk::literal_node<T> *const node, int lvl) {
-      os() << std::string(lvl, ' ') << '<' << node->label() << '>' << node->value().to_int() << "</" << node->label() << '>' << std::endl;
+      os() << std::string(lvl, ' ') << '<' << node->label() << '>' << node->value().to_int64() << "</" << node->label() << '>' << std::endl;
     }
     template<typename T>
     void process_takum3_literal(cdk::literal_node<T> *const node, int lvl) {
