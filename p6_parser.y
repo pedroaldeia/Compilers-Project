@@ -192,7 +192,7 @@ fundef    :         tID '(' argdecs ')' tARROW void_type  block {
           }
           ;
 
-argdecs   : /* empty */                 { $$ = new cdk::sequence_node(LINE);  }
+argdecs   : /* empty */                 { $$ = EMPTY;  }
           |             argdec          { $$ = new cdk::sequence_node(LINE, $1);     }
           | argdecs ',' argdec          { $$ = new cdk::sequence_node(LINE, $3, $1); }
           ;
