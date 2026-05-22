@@ -141,6 +141,7 @@ data_type
           : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);  }
           | tTYPE_INT                 { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
           | tTYPE_REAL                { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
+          | void_type                 { $$ = $1; }
           | '[' data_type ']'         { $$ = cdk::reference_type::create(4, $2); };
           ;
 
