@@ -68,7 +68,7 @@
 %type <node> decl vardec fundecl fundef elif
 %type <type> data_type void_type
 %type <expression> opt_initializer
-%type <sequence> vardecs argdecs exprs opt_exprs opt_decls opt_vardecs
+%type <sequence> vardecs argdecs exprs opt_exprs opt_vardecs
 %type <node> argdec return
 %type <block> block
 %type <types> data_types
@@ -85,18 +85,14 @@ file      : /* empty */   { compiler->ast($$ = EMPTY); }
           |       program { compiler->ast($$ = new cdk::sequence_node(LINE, $1)); }
           ;
 
-program   :  opt_decls tBEGIN opt_vardecs opt_instrs tEND { 
-            $$ = new p6::program_node(LINE, new p6::block_node(LINE, $3, $4)); 
+program   : tBEGIN opt_vardecs opt_instrs tEND { 
+            $$ = new p6::program_node(LINE, new p6::block_node(LINE, $2, $3)); 
           }
           ;
 
 block     : '{' opt_vardecs opt_instrs '}' { 
                $$ = new p6::block_node(LINE, $2, $3);
           }
-          ;
-
-opt_decls : decls                     { $$ = $1; }
-          | /* empty */               { $$ = EMPTY; }
           ;
 
 decls     :       decl                { $$ = new cdk::sequence_node(LINE, $1); }
