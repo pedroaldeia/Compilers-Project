@@ -41,7 +41,7 @@
 %token <b> tBALANCED
 %token <t> tTAKUM
 %token <s> tID tSTRING
-%token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT tTYPE_POINTER
+%token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT
 %token tPUBLIC tPRIVATE
 %token tRETURN tEXTERN tFORWARD tTYPE_AUTO
 %token tIF tELSE tELIF
@@ -62,7 +62,7 @@
 
 %type <node> program instr
 %type <sequence> instrs opt_instrs file
-%type <expression> expr
+%type <expression> expr string_expr
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
@@ -251,7 +251,7 @@ expr :    /* EXPRESSION DELIMITERS */
           /* NUMBERS AND STRINGS */
           | tBALANCED             { $$ = new cdk::balanced3_node(LINE, *$1); delete $1; }
           | tTAKUM                { $$ = new cdk::takum3_node(LINE, *$1); delete $1; }
-          | tSTRING               { $$ = new cdk::string_node(LINE, *$1); delete $1; }
+          | string_expr           { $$ = $1; }
           | tNULL                 { $$ = new p6::null_node(LINE); }
 
           /* UNARY EXPRESSIONS */
@@ -303,6 +303,15 @@ expr :    /* EXPRESSION DELIMITERS */
 lvalue    : tID                   { $$ = new cdk::variable_node(LINE, $1); }
           | expr '[' expr ']'     { $$ = new p6::index_node(LINE, $1, $3); }
           ;
+
+string_expr : tSTRING             { $$ = new cdk::string_node(LINE, *$1); delete $1; }
+            | string_expr tSTRING  {
+               std::string s = static_cast<cdk::string_node *>($1)->value() + *$2;
+               delete $1;
+               delete $2;
+               $$ = new cdk::string_node(LINE, s);
+            }
+            ;
 
 opt_exprs : /* empty */           { $$ = EMPTY; }
           | exprs                 { $$ = $1; }
