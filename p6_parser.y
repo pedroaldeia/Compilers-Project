@@ -12,6 +12,7 @@
 //-- don't change *any* of these --- END!
 
 #define EMPTY (new cdk::sequence_node(LINE))
+#define tPRIVATE 0
 %}
 
 %parse-param {std::shared_ptr<cdk::compiler> compiler}
@@ -42,8 +43,7 @@
 %token <t> tTAKUM
 %token <s> tID tSTRING
 %token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT
-%token tPUBLIC tPRIVATE
-%token tRETURN tEXTERN tFORWARD tTYPE_AUTO
+%token tRETURN tEXTERN tFORWARD tTYPE_AUTO tPUBLIC
 %token tIF tELSE tELIF
 %token tWHILE tSTOP tNEXT
 %token tPRINT tPRINTLN tREAD
