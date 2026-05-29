@@ -306,7 +306,7 @@ lvalue    : tID                   { $$ = new cdk::variable_node(LINE, $1); }
 
 string_expr : tSTRING             { $$ = new cdk::string_node(LINE, *$1); delete $1; }
             | string_expr tSTRING  {
-               std::string s = static_cast<cdk::string_node *>($1)->value() + *$2;
+               std::string s = dynamic_cast<cdk::string_node *>($1)->value() + *$2;
                delete $1;
                delete $2;
                $$ = new cdk::string_node(LINE, s);
