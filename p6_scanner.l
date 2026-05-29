@@ -171,7 +171,9 @@ static std::ostringstream strlit;
 <X_SPECIAL>"\\"       strlit << '\\'; yy_pop_state();
 
 <X_SPECIAL>[0-7]{1,3} {
-                        char c = (char)(unsigned char)strtoul(yytext, NULL, 8);
+                        unsigned long i = strtoul(yytext, NULL, 8);
+                        if (i > 255) yyerror("Invalid octal escape: value out of 8-bit range.");
+                        char c = (char)(unsigned char)i;
                         if (c == '\0') yyerror("NUL not allowed in string literal.");
                         strlit << c;
                         yy_pop_state();
