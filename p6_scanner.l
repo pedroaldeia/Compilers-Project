@@ -47,19 +47,28 @@ static std::ostringstream strlit;
   /* ====================================================================== */
   
 0[0-8]+               {
-                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 9));
+                        long long v = std::stoll(yytext, NULL, 9);
+                        cdk::balanced3_type::value_type bv = (cdk::balanced3_type::value_type)v;
+                        if (bv.to_int64() != v) yyerror("Integer overflow.");
+                        yylval.b = new cdk::balanced3_type::value_type(bv);
                         return tBALANCED;
                       }
 0[1-9]+               yyerror("Invalid base 9 number.");
 
 0t[-0+]*              {
-                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 3));
+                        long long v = std::stoll(yytext, NULL, 3);
+                        cdk::balanced3_type::value_type bv = (cdk::balanced3_type::value_type)v;
+                        if (bv.to_int64() != v) yyerror("Integer overflow.");
+                        yylval.b = new cdk::balanced3_type::value_type(bv);
                         return tBALANCED;
                       }
 0t[1-9]               yyerror("Invalid base 3 number.");
 
 0|[1-9][0-9]*         {
-                        yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 10)); 
+                        long long v = std::stoll(yytext, NULL, 10);
+                        cdk::balanced3_type::value_type bv = (cdk::balanced3_type::value_type)v;
+                        if (bv.to_int64() != v) yyerror("Integer overflow.");
+                        yylval.b = new cdk::balanced3_type::value_type(bv);
                         return tBALANCED;
                       }
 
@@ -151,7 +160,9 @@ static std::ostringstream strlit;
                         yy_pop_state();
                         return tSTRING;
                       }
-<X_STRING>.                   strlit << *yytext;
+<X_STRING>\0                    yyerror("NUL not allowed in string literal.");
+<X_STRING>\n                    yyerror("LF not allowed in string literal.");
+<X_STRING>.                     strlit << *yytext;
 
 <X_SPECIAL>n          strlit << '\n'; yy_pop_state();
 <X_SPECIAL>r          strlit << '\r'; yy_pop_state();
@@ -160,9 +171,11 @@ static std::ostringstream strlit;
 <X_SPECIAL>"\\"       strlit << '\\'; yy_pop_state();
 
 <X_SPECIAL>[0-7]{1,3} {
-                        strlit << (char)(unsigned char)strtoul(yytext, NULL, 8);
-                          yy_pop_state();
-                        }
+                        char c = (char)(unsigned char)strtoul(yytext, NULL, 8);
+                        if (c == '\0') yyerror("NUL not allowed in string literal.");
+                        strlit << c;
+                        yy_pop_state();
+                      }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
 
 <X_ZERO>"\""                yy_pop_state(); yyless(0);
