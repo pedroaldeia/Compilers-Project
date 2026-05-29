@@ -54,9 +54,13 @@
 %nonassoc tELSE
 
 %right '='
-%left tGE tLE tEQ tNE '>' '<' tAND tOR
+%left tOR
+%left tAND
+%left tEQ tNE
+%left tGE tLE '>' '<'
 %left '+' '-'
 %left '*' '/' '%'
+%right '~'
 %nonassoc tUNARY
 %left tPRINT tPRINTLN
 
@@ -138,9 +142,9 @@ opt_vardecs
           ;
              
 data_type    
-          : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);  }
-          | tTYPE_INT                 { $$ = cdk::primitive_type::create(4, cdk::TYPE_INT);     }
-          | tTYPE_REAL                { $$ = cdk::primitive_type::create(8, cdk::TYPE_DOUBLE);  }
+          : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);   }
+          | tTYPE_INT                 { $$ = cdk::primitive_type::create(8, cdk::TYPE_BALANCED3);}
+          | tTYPE_REAL                { $$ = cdk::primitive_type::create(16, cdk::TYPE_TAKUM3);  }
           | void_type                 { $$ = $1; }
           | '[' data_type ']'         { $$ = cdk::reference_type::create(4, $2); };
           ;
@@ -151,7 +155,7 @@ opt_initializer
           ;
        
 void_type : tTYPE_VOID                { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
-          | '[' void_type ']'         { $$ = $2; }
+          | '[' void_type ']'         { $$ = cdk::reference_type::create(4, cdk::primitive_type::create(0, cdk::TYPE_VOID)); }
           ;
 
 func_type : data_type '<' '>'         { $$ = cdk::functional_type::create($1); }
