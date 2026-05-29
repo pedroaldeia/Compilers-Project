@@ -46,13 +46,13 @@ static std::ostringstream strlit;
   /* ====[                         Inteiros                           ]==== */
   /* ====================================================================== */
   
-0[0-8]+               { 
+0[0-8]+               {
                         yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 9));
                         return tBALANCED;
                       }
 0[1-9]+               yyerror("Invalid base 9 number.");
 
-0t[-0+]*              { 
+0t[-0+]*              {
                         yylval.b = new cdk::balanced3_type::value_type(std::stoll(yytext, NULL, 3));
                         return tBALANCED;
                       }
@@ -67,7 +67,7 @@ static std::ostringstream strlit;
   /* ====[                           Reais                            ]==== */
   /* ====================================================================== */
 
-([0-9]*\.[0-9]+|[0-9]+\.[0-9])([Ee]([-+])?[0-9]+)?|[0-9]+([Ee]([-+])?[0-9]+) {
+(0?\.[0-9]+|[1-9][0-9]*\.[0-9]*)([Ee]([-+])?[0-9]+)?|[1-9][0-9]*([Ee]([-+])?[0-9]+) {
                          yytext[yyleng-1] = '\0';
                          yylval.t = new cdk::takum3_type::value_type(yytext);
                          return tTAKUM;
