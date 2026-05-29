@@ -63,6 +63,7 @@
 %right '~'
 %nonassoc tUNARY
 %left tPRINT tPRINTLN
+%right '['
 
 %type <node> program instr
 %type <sequence> instrs opt_instrs file
