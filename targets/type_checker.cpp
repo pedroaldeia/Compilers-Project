@@ -8,7 +8,9 @@
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_sequence_node(cdk::sequence_node *const node, int lvl) {
-  // EMPTY
+  for (size_t i = 0; i < node->size(); i++) {
+    node->node(i)->accept(this, lvl);
+  }
 }
 
 //---------------------------------------------------------------------------
@@ -64,11 +66,25 @@ void p6::type_checker::do_string_node(cdk::string_node *const node, int lvl) {
 //---------------------------------------------------------------------------
 
 void p6::type_checker::processUnaryExpression(cdk::unary_operation_node *const node, int lvl) {
-  node->argument()->accept(this, lvl + 2);
-  if (!node->argument()->is_typed(cdk::TYPE_INT)) throw std::string("wrong type in argument of unary expression");
+  // TODO: check accept_doubles
+  ASSERT_UNSPEC;
 
-  // in Simple, expressions are always int
-  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  node->argument()->accept(this, lvl + 2);
+
+  if (!node->argument()->is_typed(cdk::TYPE_INT) || !node->argument()->is_typed(cdk::TYPE_BALANCED3) ||
+  !node->argument()->is_typed(cdk::TYPE_TAKUM3)) {
+    throw std::string("wrong type in argument of unary expression");
+  }
+
+  if (node->argument()->is_typed(cdk::TYPE_INT)) {
+    node->argument()->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  } else if (node->argument()->is_typed(cdk::TYPE_BALANCED3)) {
+    node->argument()->type(cdk::primitive_type::create(4, cdk::TYPE_BALANCED3));
+  } else if (node->argument()->is_typed(cdk::TYPE_TAKUM3)) {
+    node->argument()->type(cdk::primitive_type::create(4, cdk::TYPE_TAKUM3));
+  }
+
+  node->type(node->argument()->type());
 }
 
 void p6::type_checker::do_unary_minus_node(cdk::unary_minus_node *const node, int lvl) {
@@ -154,22 +170,26 @@ void p6::type_checker::do_rvalue_node(cdk::rvalue_node *const node, int lvl) {
 void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int lvl) {
   ASSERT_UNSPEC;
 
-  try {
-    node->lvalue()->accept(this, lvl);
-  } catch (const std::string &id) {
-    auto symbol = std::make_shared<p6::symbol>(cdk::primitive_type::create(4, cdk::TYPE_INT), id, 0);
-    _symtab.insert(id, symbol);
-    _parent->set_new_symbol(symbol);  // advise parent that a symbol has been inserted
-    node->lvalue()->accept(this, lvl);  //DAVID: bah!
+  node->lvalue()->accept(this, lvl);
+  node->rvalue()->accept(this, lvl);
+
+  if (node->rvalue()->is_typed(cdk::TYPE_UNSPEC)) {
+    node->rvalue()->type(node->lvalue()->type());
+  } else if (node->rvalue()->is_typed(cdk::TYPE_POINTER) && node->lvalue()->is_typed(cdk::TYPE_POINTER)) {
+    auto lref = cdk::reference_type::cast(node->lvalue()->type());
+    auto rref = cdk::reference_type::cast(node->rvalue()->type());
+
+    if (rref->referenced()->name() == cdk::TYPE_UNSPEC
+          || rref->referenced()->name() == cdk::TYPE_VOID
+          || lref->referenced()->name() == cdk::TYPE_VOID) {
+      node->rvalue()->type(node->lvalue()->type());
+    }
   }
 
-  if (!node->lvalue()->is_typed(cdk::TYPE_INT)) throw std::string("wrong type in left argument of assignment expression");
+  if (node->lvalue()->type() != node->rvalue()->type())
+    throw std::string("wrong types in assignment");
 
-  node->rvalue()->accept(this, lvl + 2);
-  if (!node->rvalue()->is_typed(cdk::TYPE_INT)) throw std::string("wrong type in right argument of assignment expression");
-
-  // in Simple, expressions are always int
-  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  node->type(node->lvalue()->type());
 }
 
 // --------------------------------------------------------------------------
@@ -193,7 +213,18 @@ void p6::type_checker::do_evaluation_node(p6::evaluation_node *const node, int l
 }
 
 void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
-  node->arguments()->accept(this, lvl + 2);
+  for (size_t i = 0; i < node->arguments()->size(); i++) {
+    auto child = dynamic_cast<cdk::expression_node*>(node->arguments()->node(i));
+
+    child->accept(this, lvl);
+
+    if (child->is_typed(cdk::TYPE_UNSPEC)) {
+      child->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+    } else if (!child->is_typed(cdk::TYPE_INT) && !child->is_typed(cdk::TYPE_DOUBLE)
+          && !child->is_typed(cdk::TYPE_STRING)) {
+      throw std::string("wrong type for argument " + std::to_string(i + 1) + " of print instruction");
+    }
+  }
 }
 
 //---------------------------------------------------------------------------
@@ -224,16 +255,109 @@ void p6::type_checker::do_if_else_node(p6::if_else_node *const node, int lvl) {
 
 //---------------------------------------------------------------------------
 
-void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
-  // TODO
+void p6::type_checker::do_function_call_node(p6::function_call_node *const node, int lvl) {
+  ASSERT_UNSPEC;
+
+  const std::string &id = node->identifier();
+  auto symbol = _symtab.find(id);
+  if (symbol == nullptr) throw std::string("symbol '" + id + "' is undeclared.");
+  if (!symbol->isFunction()) throw std::string("symbol '" + id + "' is not a function.");
+
+  if (symbol->is_typed(cdk::TYPE_STRUCT)) {
+    // declare return variable for passing to function call
+    const std::string return_var_name = "$return_" + id;
+    auto return_symbol = p6::make_symbol(false, symbol->qualifier(), symbol->type(), return_var_name, false, false);
+    if (_symtab.insert(return_var_name, return_symbol)) {
+    } else {
+      // if already declared, ignore new insertion
+    }
+  }
+
+  node->type(symbol->type());
+
+  if (node->arguments()->size() == symbol->number_of_arguments()) {
+    node->arguments()->accept(this, lvl + 4);
+    for (size_t ax = 0; ax < node->arguments()->size(); ax++) {
+      if (node->argument(ax)->type() == symbol->argument_type(ax)) continue;
+      if (symbol->argument_is_typed(ax, cdk::TYPE_DOUBLE) && node->argument(ax)->is_typed(cdk::TYPE_INT)) continue;
+      throw std::string("type mismatch for argument " + std::to_string(ax + 1) + " of '" + id + "'.");
+    }
+  } else {
+    throw std::string(
+        "number of arguments in call (" + std::to_string(node->arguments()->size()) + ") must match declaration ("
+            + std::to_string(symbol->number_of_arguments()) + ").");
+  }
 }
+
+//---------------------------------------------------------------------------
 
 void p6::type_checker::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
-  // TODO
+  // std::string id;
+
+  // // "fix" naming issues...
+  // if (node->identifier() == "p6")
+  //   id = "_main";
+  // else if (node->identifier() == "_main")
+  //   id = "._main";
+  // else
+  //   id = node->identifier();
+
+  // // remember symbol so that args know
+  // auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
+
+  // std::vector < std::shared_ptr < cdk::basic_type >> argtypes;
+  // for (size_t ax = 0; ax < node->arguments()->size(); ax++)
+  //   argtypes.push_back(node->argument(ax)->type());
+  // function->set_argument_types(argtypes);
+
+  // std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
+  // if (previous) {
+  //   if (false /*DAVID: FIXME: should verify fields*/) {
+  //     throw std::string("conflicting declaration for '" + function->name() + "'");
+  //   }
+  // } else {
+  //   _symtab.insert(function->name(), function);
+  //   _parent->set_new_symbol(function);
+  // }
 }
 
-void p6::type_checker::do_function_call_node(p6::function_call_node *const node, int lvl) {
-  // TODO
+//---------------------------------------------------------------------------
+
+void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
+  // std::string id;
+
+  // // "fix" naming issues...
+  // if (node->identifier() == "p6")
+  //   id = "_main";
+  // else if (node->identifier() == "_main")
+  //   id = "._main";
+  // else
+  //   id = node->identifier();
+
+  // _inBlockReturnType = nullptr;
+
+  // // remember symbol so that args know
+  // auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
+
+  // std::vector < std::shared_ptr < cdk::basic_type >> argtypes;
+  // for (size_t ax = 0; ax < node->arguments()->size(); ax++)
+  //   argtypes.push_back(node->argument(ax)->type());
+  // function->set_argument_types(argtypes);
+
+  // std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
+  // if (previous) {
+  //   if (previous->forward()
+  //       && ((previous->qualifier() == tPUBLIC && node->qualifier() == tPUBLIC)
+  //           || (previous->qualifier() == tPRIVATE && node->qualifier() == tPRIVATE))) {
+  //     _symtab.replace(function->name(), function);
+  //     _parent->set_new_symbol(function);
+  //   } else {
+  //     throw std::string("conflicting definition for '" + function->name() + "'");
+  //   }
+  // } else {
+  //   _symtab.insert(function->name(), function);
+  //   _parent->set_new_symbol(function);
+  // }
 }
 
 void p6::type_checker::do_block_node(block_node* node, int lvl) {
@@ -247,30 +371,37 @@ void p6::type_checker::do_address_of_node(p6::address_of_node *const node, int l
 void p6::type_checker::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
   // TODO
   // Og impl bellow
-  // ASSERT_UNSPEC;
-  // node->argument()->accept(this, lvl + 2);
-  // if (!node->argument()->is_typed(cdk::TYPE_INT)) {
-  //   throw std::string("integer expression expected in allocation expression");
-  // }
-  // //DAVID TODO FIXME
-  // auto mytype = cdk::reference_type::create(4, cdk::primitive_type::create(8, cdk::TYPE_DOUBLE));
-  // node->type(mytype);
+  ASSERT_UNSPEC;
+  node->argument()->accept(this, lvl + 2);
+  if (!node->argument()->is_typed(cdk::TYPE_INT)) {
+    throw std::string("integer expression expected in allocation expression");
+  }
+  //DAVID TODO FIXME
+  auto mytype = cdk::reference_type::create(4, cdk::primitive_type::create(8, cdk::TYPE_DOUBLE));
+  node->type(mytype);
 }
 
 void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
-  // TODO
+  ASSERT_UNSPEC;
+  node->expression()->accept(this, lvl + 2);
+
+  if (node->expression()->is_typed(cdk::TYPE_UNSPEC)) {
+    node->expression()->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  }
+
+  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
-  // if (node->initializer()) {
-  //   node->initializer()->accept(this, lvl + 2);
-  // }
+  ASSERT_UNSPEC;
 
-  // if (node->type()->name() == cdk::TYPE_UNSPEC) {
-  //   node->type(node->initializer()->type());
-  // }
+  auto symbol = _symtab.find(node->identifier());
 
-  // inserir símbolo com node->identifier() e node->type()
+  if (symbol == nullptr) {
+    throw std::string("undeclared variable '" + node->identifier() + "'");
+  }
+
+  node->type(symbol->type());
 }
 
 void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {

@@ -3,6 +3,9 @@
 #include "targets/basic_ast_visitor.h"
 
 #include <sstream>
+#include <stack>
+#include <set>
+#include <optional>
 #include <cdk/emitters/basic_postfix_emitter.h>
 
 namespace p6 {
@@ -12,7 +15,16 @@ namespace p6 {
   //!
   class postfix_writer: public basic_ast_visitor {
     cdk::symbol_table<p6::symbol> &_symtab;
+
+    bool _forceOutsideFunction = false; // whether to force future declarations to be global
+    std::stack<std::string> _functionLabels; // (history of) label of current visiting function
     cdk::basic_postfix_emitter &_pf;
+
+    std::optional<std::string> _externalFunctionName; // name of external function to be called, if any
+    std::set<std::string> _externalFunctionsToDeclare; // set of external functions to declare
+
+    bool _visitedFinalInstruction = false; // whether a final instruction was visited; no others should follow in this block
+
     int _lbl;
 
   public:
@@ -37,6 +49,10 @@ namespace p6 {
       return oss.str();
     }
 
+    inline bool inFunction() {
+      return !_forceOutsideFunction && !_functionLabels.empty();
+    }
+
   public:
   // do not edit these lines
 #define __IN_VISITOR_HEADER__
@@ -47,4 +63,3 @@ namespace p6 {
   };
 
 } // p6
-
