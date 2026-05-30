@@ -195,13 +195,11 @@ void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int 
 // --------------------------------------------------------------------------
 
 void p6::type_checker::do_stop_node(p6::stop_node *const node, int lvl) {
-  if(_loopDepth == 0) throw std::string("'stop' outside loop is not permitted.");
-  if(_loopDepth < node->level()) throw std::string("'stop' level greated than loop nesting depth.");
+  // EMPTY
 }
 
 void p6::type_checker::do_next_node(p6::next_node *const node, int lvl) {
-  if(_loopDepth == 0) throw std::string("'next' outside loop is not permitted.");
-  if(_loopDepth < node->level()) throw std::string("'next' level greated than loop nesting depth.");
+  // EMPTY
 }
 
 //---------------------------------------------------------------------------
@@ -243,9 +241,6 @@ void p6::type_checker::do_read_node(p6::read_node *const node, int lvl) {
 
 void p6::type_checker::do_while_node(p6::while_node *const node, int lvl) {
   node->condition()->accept(this, lvl + 4);
-  _loopDepth++;
-  node->block()->accept(this, lvl + 4);
-  _loopDepth--;
 }
 
 //---------------------------------------------------------------------------
