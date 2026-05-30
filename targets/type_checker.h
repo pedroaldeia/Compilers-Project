@@ -11,6 +11,7 @@ namespace p6 {
     cdk::symbol_table<p6::symbol> &_symtab;
 
     basic_ast_visitor *_parent;
+    size_t _loopDepth = 0;
 
   public:
     type_checker(std::shared_ptr<cdk::compiler> compiler, cdk::symbol_table<p6::symbol> &symtab, basic_ast_visitor *parent) :

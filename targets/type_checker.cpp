@@ -16,7 +16,7 @@ void p6::type_checker::do_sequence_node(cdk::sequence_node *const node, int lvl)
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_return_node(p6::return_node *const node, int lvl) {
-  if (node->expression() != nullptr) node->expression()->accept(this, lvl); // TODO:CHECK
+  if (node->expression() != nullptr) node->expression()->accept(this, lvl);
 }
 
 //---------------------------------------------------------------------------
@@ -195,11 +195,13 @@ void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int 
 // --------------------------------------------------------------------------
 
 void p6::type_checker::do_stop_node(p6::stop_node *const node, int lvl) {
-  // EMPTY (TODO:CHECK)
+  if(_loopDepth == 0) throw std::string("'stop' outside loop is not permitted.");
+  if(_loopDepth < node->level()) throw std::string("'stop' level greated than loop nesting depth.");
 }
 
 void p6::type_checker::do_next_node(p6::next_node *const node, int lvl) {
-  // EMPTY (TODO:CHECK)
+  if(_loopDepth == 0) throw std::string("'next' outside loop is not permitted.");
+  if(_loopDepth < node->level()) throw std::string("'next' level greated than loop nesting depth.");
 }
 
 //---------------------------------------------------------------------------
@@ -241,6 +243,9 @@ void p6::type_checker::do_read_node(p6::read_node *const node, int lvl) {
 
 void p6::type_checker::do_while_node(p6::while_node *const node, int lvl) {
   node->condition()->accept(this, lvl + 4);
+  _loopDepth++;
+  node->block()->accept(this, lvl + 4);
+  _loopDepth--;
 }
 
 //---------------------------------------------------------------------------
@@ -338,7 +343,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
   else
     id = node->identifier();
 
-  _inBlockReturnType = nullptr;
+  // _inBlockReturnType = nullptr;
 
   // remember symbol so that args know
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
@@ -409,7 +414,8 @@ void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_nod
 }
 
 void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
-  // TODO
+  ASSERT_UNSPEC;
+  node->type(cdk::reference_type::create(4, nullptr));
 }
 
 void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
