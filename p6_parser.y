@@ -72,7 +72,7 @@
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
-%type <type> data_type void_type
+%type <type> data_type
 %type <expression> opt_initializer
 %type <sequence> vardecs argdecs exprs opt_exprs opt_vardecs
 %type <node> argdec return
@@ -147,18 +147,22 @@ data_type
           : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);   }
           | tTYPE_INT                 { $$ = cdk::primitive_type::create(8, cdk::TYPE_BALANCED3);}
           | tTYPE_REAL                { $$ = cdk::primitive_type::create(16, cdk::TYPE_TAKUM3);  }
-          | void_type                 { $$ = $1; }
-          | '[' data_type ']'         { $$ = cdk::reference_type::create(4, $2); };
-          ;
+          | tTYPE_VOID                { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID);     }
+          | '[' data_type ']'         {
+               // de-reference void
+               if ($2->name() == cdk::TYPE_VOID ||
+                   ($2->name() == cdk::TYPE_POINTER &&
+                    cdk::reference_type::cast($2)->referenced()->name() == cdk::TYPE_VOID)) {
+                 $$ = cdk::reference_type::create(4, cdk::primitive_type::create(0, cdk::TYPE_VOID));
+               } else {
+                 $$ = cdk::reference_type::create(4, $2);
+               }
+          }
 
 opt_initializer  
           : /* empty */               { $$ = nullptr; /* must be nullptr, not NIL */ }
           | '=' expr                  { $$ = $2; }
           | '=' '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $3); }
-          ;
-       
-void_type : tTYPE_VOID                { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
-          | '[' void_type ']'         { $$ = cdk::reference_type::create(4, cdk::primitive_type::create(0, cdk::TYPE_VOID)); }
           ;
 
 func_type : data_type '<' '>'         { $$ = cdk::functional_type::create($1); }
@@ -179,19 +183,9 @@ fundecl   :          func_type  tID ';' { $$ = new p6::function_declaration_node
           |          tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, nullptr); }
           | tPUBLIC  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, nullptr); }
           | tEXTERN  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, nullptr); }
-          |          void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPRIVATE, *$2, cdk::functional_type::create($1)); }
-          | tPUBLIC  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, cdk::functional_type::create($2)); }
-          | tEXTERN  void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, cdk::functional_type::create($2)); }
-          | tFORWARD void_type  tID ';' { $$ = new p6::function_declaration_node(LINE, tFORWARD, *$3, cdk::functional_type::create($2)); }
           ;
 
-fundef    :         tID '(' argdecs ')' tARROW void_type  block { 
-               $$ = new p6::function_definition_node(LINE, tPRIVATE, $6, *$1, $3, $7); 
-          }
-          | tPUBLIC tID '(' argdecs ')' tARROW void_type  block { 
-               $$ = new p6::function_definition_node(LINE, tPUBLIC, $7, *$2, $4, $8); 
-          }
-          |         tID '(' argdecs ')' tARROW data_type  block { 
+fundef    :         tID '(' argdecs ')' tARROW data_type  block { 
                $$ = new p6::function_definition_node(LINE, tPRIVATE, $6, *$1, $3, $7); 
           }
           | tPUBLIC tID '(' argdecs ')' tARROW data_type  block { 
