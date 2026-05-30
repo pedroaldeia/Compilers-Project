@@ -13,6 +13,12 @@
 
 #define EMPTY (new cdk::sequence_node(LINE))
 #define tPRIVATE 0
+
+static p6::block_node *as_block(int line, cdk::basic_node *node) {
+     if(auto* b = dynamic_cast <p6::block_node*>(node)) return b;
+     return new p6::block_node(line, new cdk::sequence_node(line), new cdk::sequence_node(line, node));
+}
+
 %}
 
 %parse-param {std::shared_ptr<cdk::compiler> compiler}
@@ -228,21 +234,19 @@ instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1)
           | tSTOP tBALANCED ';'         { $$ = new p6::stop_node(LINE, $2->to_int());  }    
           | return     { $$ = $1; }    
           /* CONDITIONS */
-          | tIF '(' expr ')' block      { $$ = new p6::if_node(LINE, $3, $5); }
-          | tIF '(' expr ')' block elif { $$ = new p6::if_else_node(LINE, $3, $5, $6); }
-          | tIF '(' expr ')' instr      { $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); }
-          | tIF '(' expr ')' instr elif { $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); }
+          | tIF '(' expr ')' instr %prec LOWER_THAN_ELSE { $$ = new p6::if_node(LINE, $3, as_block(LINE, $5)); }
+          | tIF '(' expr ')' instr elif { $$ = new p6::if_else_node(LINE, $3, as_block(LINE, $5), $6); }
           | block                       { $$ = $1; }
           ;
 
 elif      : tELIF '(' expr ')' instr  elif  { 
-               $$ = new p6::if_else_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5)), $6); 
+               $$ = new p6::if_else_node(LINE, $3, as_block(LINE, $5), $6); 
           }
-          | tELIF '(' expr ')' instr        { 
-               $$ = new p6::if_node(LINE, $3, new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $5))); 
+          | tELIF '(' expr ')' instr  %prec LOWER_THAN_ELSE      { 
+               $$ = new p6::if_node(LINE, $3, as_block(LINE, $5)); 
           }
           | tELSE              instr        { 
-               $$ = new p6::block_node(LINE, EMPTY, new cdk::sequence_node(LINE, $2)); 
+               $$ = as_block(LINE, $2); 
           }
           ;
 
