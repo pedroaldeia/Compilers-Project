@@ -338,7 +338,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
   else
     id = node->identifier();
 
-  // _inBlockReturnType = nullptr;
+  _inBlockReturnType = nullptr;
 
   // remember symbol so that args know
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
@@ -416,5 +416,20 @@ void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
 }
 
 void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
-  // TODO
+  ASSERT_UNSPEC;
+  std::shared_ptr < cdk::reference_type > btype;
+
+  if (node->base()) {
+    node->base()->accept(this, lvl + 2);
+    btype = cdk::reference_type::cast(node->base()->type());
+    if (!node->base()->is_typed(cdk::TYPE_POINTER)) throw std::string("pointer expression expected in index left-value");
+  } else {
+    btype = cdk::reference_type::cast(_function->type());
+    if (!_function->is_typed(cdk::TYPE_POINTER)) throw std::string("return pointer expression expected in index left-value");
+  }
+
+  node->index()->accept(this, lvl + 2);
+  if (!node->index()->is_typed(cdk::TYPE_INT)) throw std::string("integer expression expected in left-value index");
+
+  node->type(btype->referenced());
 }
