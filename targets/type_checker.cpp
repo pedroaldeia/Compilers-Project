@@ -98,6 +98,7 @@ void p6::type_checker::do_unary_plus_node(cdk::unary_plus_node *const node, int 
 //---------------------------------------------------------------------------
 
 void p6::type_checker::processBinaryExpression(cdk::binary_operation_node *const node, int lvl) {
+  // TODO
   ASSERT_UNSPEC;
   node->left()->accept(this, lvl + 2);
   if (!node->left()->is_typed(cdk::TYPE_INT)) throw std::string("wrong type in left argument of binary expression");
@@ -419,17 +420,15 @@ void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
   ASSERT_UNSPEC;
   std::shared_ptr < cdk::reference_type > btype;
 
-  if (node->base()) {
-    node->base()->accept(this, lvl + 2);
-    btype = cdk::reference_type::cast(node->base()->type());
-    if (!node->base()->is_typed(cdk::TYPE_POINTER)) throw std::string("pointer expression expected in index left-value");
-  } else {
-    btype = cdk::reference_type::cast(_function->type());
-    if (!_function->is_typed(cdk::TYPE_POINTER)) throw std::string("return pointer expression expected in index left-value");
-  }
+  
+  node->base()->accept(this, lvl + 2);
+  if (!node->base()->is_typed(cdk::TYPE_POINTER)) throw std::string("pointer expression expected in index left-value.");
+  
+  auto btype = cdk::reference_type::cast(node->base()->type());
+  if(btype->referenced()->name() == cdk::TYPE_FUNCTIONAL) throw std::string("cannot index function pointer.");
 
   node->index()->accept(this, lvl + 2);
-  if (!node->index()->is_typed(cdk::TYPE_INT)) throw std::string("integer expression expected in left-value index");
+  if (!node->index()->is_typed(cdk::TYPE_INT)) throw std::string("integer expression expected in left-value index.");
 
   node->type(btype->referenced());
 }
