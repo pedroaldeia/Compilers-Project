@@ -199,14 +199,14 @@ void p6::xml_writer::do_while_node(p6::while_node * const node, int lvl) {
   closeTag(node, lvl);
 }
 
-void p6::xml_writer::do_stop_node(p6::stop_node *const node, int lvl) {
-  openTag(node, lvl);
-  closeTag(node, lvl);
+void p6::xml_writer::do_stop_node(p6::stop_node *const node, int lvl) { 
+  os() << std::string(lvl, ' ') << "<" << node->label() << " level='" << node->level() << "'>" << std::endl;
+  closeTag(node, lvl); 
 }
 
 void p6::xml_writer::do_next_node(p6::next_node *const node, int lvl) {
-    openTag(node, lvl);
-    closeTag(node, lvl);
+  os() << std::string(lvl, ' ') << "<" << node->label() << " level='" << node->level() << "'>" << std::endl; 
+  closeTag(node, lvl); 
 }
 
 //---------------------------------------------------------------------------
