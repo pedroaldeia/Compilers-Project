@@ -49,7 +49,7 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 %token <t> tTAKUM
 %token <s> tID tSTRING
 %token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT
-%token tRETURN tEXTERN tFORWARD tTYPE_AUTO tPUBLIC
+%token tRETURN tEXTERN tFORWARD tTYPE_AUTO tPUBLIC tPRIVATE
 %token tIF tELSE tELIF
 %token tWHILE tSTOP tNEXT
 %token tPRINT tPRINTLN tREAD
