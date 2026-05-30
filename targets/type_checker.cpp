@@ -292,6 +292,8 @@ void p6::type_checker::do_function_call_node(p6::function_call_node *const node,
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
+  // ASSERT_SAFE_EXPRESSIONS;
+
   // std::string id;
 
   // // "fix" naming issues...
@@ -324,40 +326,42 @@ void p6::type_checker::do_function_declaration_node(p6::function_declaration_nod
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
-  // std::string id;
+  ASSERT_UNSPEC;
 
-  // // "fix" naming issues...
-  // if (node->identifier() == "p6")
-  //   id = "_main";
-  // else if (node->identifier() == "_main")
-  //   id = "._main";
-  // else
-  //   id = node->identifier();
+  std::string id;
 
-  // _inBlockReturnType = nullptr;
+  // "fix" naming issues...
+  if (node->identifier() == "p6")
+    id = "_main";
+  else if (node->identifier() == "_main")
+    id = "._main";
+  else
+    id = node->identifier();
 
-  // // remember symbol so that args know
-  // auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
+  _inBlockReturnType = nullptr;
 
-  // std::vector < std::shared_ptr < cdk::basic_type >> argtypes;
-  // for (size_t ax = 0; ax < node->arguments()->size(); ax++)
-  //   argtypes.push_back(node->argument(ax)->type());
-  // function->set_argument_types(argtypes);
+  // remember symbol so that args know
+  auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
 
-  // std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
-  // if (previous) {
-  //   if (previous->forward()
-  //       && ((previous->qualifier() == tPUBLIC && node->qualifier() == tPUBLIC)
-  //           || (previous->qualifier() == tPRIVATE && node->qualifier() == tPRIVATE))) {
-  //     _symtab.replace(function->name(), function);
-  //     _parent->set_new_symbol(function);
-  //   } else {
-  //     throw std::string("conflicting definition for '" + function->name() + "'");
-  //   }
-  // } else {
-  //   _symtab.insert(function->name(), function);
-  //   _parent->set_new_symbol(function);
-  // }
+  std::vector < std::shared_ptr < cdk::basic_type >> argtypes;
+  for (size_t ax = 0; ax < node->arguments()->size(); ax++)
+    argtypes.push_back(node->argument(ax)->type());
+  function->set_argument_types(argtypes);
+
+  std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
+  if (previous) {
+    if (previous->forward()
+        && ((previous->qualifier() == tPUBLIC && node->qualifier() == tPUBLIC)
+            || (previous->qualifier() == tPRIVATE && node->qualifier() == tPRIVATE))) {
+      _symtab.replace(function->name(), function);
+      _parent->set_new_symbol(function);
+    } else {
+      throw std::string("conflicting definition for '" + function->name() + "'");
+    }
+  } else {
+    _symtab.insert(function->name(), function);
+    _parent->set_new_symbol(function);
+  }
 }
 
 void p6::type_checker::do_block_node(block_node* node, int lvl) {
