@@ -105,7 +105,7 @@ decls     :       decl                { $$ = new cdk::sequence_node(LINE, $1); }
           | decls decl                { $$ = new cdk::sequence_node(LINE, $2, $1); }
           ;
 
-decl      : vardecs                   { $$ = $1; }
+decl      : vardec ';'                { $$ = $1; }
           | fundecl                   { $$ = $1; }
           | fundef                    { $$ = $1; }
           ;
