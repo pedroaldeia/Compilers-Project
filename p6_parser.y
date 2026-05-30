@@ -51,7 +51,8 @@
 %token tSIZEOF tNULL
 %token tARROW
 
-%nonassoc tELSE
+%nonassoc LOWER_THAN_ELSE
+%nonassoc tELIF tELSE
 
 %right '='
 %left tOR
@@ -104,7 +105,7 @@ decls     :       decl                { $$ = new cdk::sequence_node(LINE, $1); }
           | decls decl                { $$ = new cdk::sequence_node(LINE, $2, $1); }
           ;
 
-decl      : vardecs                   { $$ = $1; }
+decl      : vardec ';'                { $$ = $1; }
           | fundecl                   { $$ = $1; }
           | fundef                    { $$ = $1; }
           ;
@@ -153,6 +154,7 @@ data_type
 opt_initializer  
           : /* empty */               { $$ = nullptr; /* must be nullptr, not NIL */ }
           | '=' expr                  { $$ = $2; }
+          | '=' '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $3); }
           ;
        
 void_type : tTYPE_VOID                { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
@@ -288,6 +290,7 @@ expr :    /* EXPRESSION DELIMITERS */
 
           /* ASSIGNMENTS */
           | lvalue '=' expr       { $$ = new cdk::assignment_node(LINE, $1, $3); }
+          | lvalue '=''[' expr ']'{ $$ = new cdk::assignment_node(LINE, $1, new p6::stack_alloc_node(LINE, $4)); }
 
           /* INPUT */
           | tREAD                 { $$ = new p6::read_node(LINE); }
@@ -297,9 +300,6 @@ expr :    /* EXPRESSION DELIMITERS */
 
           /* FUNCTION CALLS */
           | tID '(' opt_exprs ')' { $$ = new p6::function_call_node(LINE, *$1, $3); }
-
-          /* MEMORY ALLOCATIONS */
-          | '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $2); }
 
           /* ADDRESSES */
           | lvalue '?'            { $$ = new p6::address_of_node(LINE, $1); }
