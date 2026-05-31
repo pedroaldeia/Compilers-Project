@@ -245,118 +245,25 @@ void p6::postfix_writer::do_eq_node(cdk::eq_node * const node, int lvl) {
 
 void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-
+  
   node->argument()->accept(this, lvl);
-  _pf.TNEG();
+  _pf.KNOT();
 }
 
 void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  int lbl_left_false = ++_lbl;
-  int lbl_left_unknown = ++_lbl;
-  int lbl_right_false = ++_lbl;
-  int lbl_end = ++_lbl;
-
   node->left()->accept(this, lvl);
-
-  // if left == -1, result is false
-  _pf.DUP32();
-  _pf.INT(-1);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_left_false));
-
-  // if left == 0, result is unknown unless right is false
-  _pf.DUP32();
-  _pf.INT(0);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_left_unknown));
-
-  // left is true, result is right
-  _pf.TRASH(4);
   node->right()->accept(this, lvl);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_left_false));
-  _pf.TRASH(4);
-  _pf.INT(-1);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_left_unknown));
-  _pf.TRASH(4);
-
-  node->right()->accept(this, lvl);
-
-  // if right == -1, result false, else unknown
-  _pf.DUP32();
-  _pf.INT(-1);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_right_false));
-
-  _pf.TRASH(4);
-  _pf.INT(0);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_right_false));
-  _pf.TRASH(4);
-  _pf.INT(-1);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_end));
+  _pf.KAND();
 }
 
 void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  int lbl_left_true = ++_lbl;
-  int lbl_left_unknown = ++_lbl;
-  int lbl_right_true = ++_lbl;
-  int lbl_end = ++_lbl;
-
   node->left()->accept(this, lvl);
-
-  // if left == true, result is true
-  _pf.DUP32();
-  _pf.INT(1);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_left_true));
-
-  // if left == unknown, result is true if right is true, else unknown
-  _pf.DUP32();
-  _pf.INT(0);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_left_unknown));
-
-  // left is false: result is right
-  _pf.TRASH(4);
   node->right()->accept(this, lvl);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_left_unknown));
-  _pf.TRASH(4);
-
-  node->right()->accept(this, lvl);
-
-  _pf.DUP32();
-  _pf.INT(1);
-  _pf.EQ();
-  _pf.JNZ(mklbl(lbl_right_true));
-
-  // right is false or unknown => result unknown
-  _pf.TRASH(4);
-  _pf.INT(0);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_right_true));
-  _pf.TRASH(4);
-  _pf.INT(1);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_left_true));
-  _pf.TRASH(4);
-  _pf.INT(1);
-
-  _pf.LABEL(mklbl(lbl_end));
+  _pf.KOR();
 }
 
 //---------------------------------------------------------------------------
@@ -805,6 +712,7 @@ void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
 void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
+  
 }
 
 //---------------------------------------------------------------------------
