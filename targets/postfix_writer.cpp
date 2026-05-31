@@ -607,13 +607,11 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _symtab.push(); // scope of args
 
   if (node->arguments()->size() > 0) {
-    _inFunctionArgs = true; //FIXME really needed?
     for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
       cdk::basic_node *arg = node->arguments()->node(ix);
       if (arg == nullptr) break; // this means an empty sequence of arguments
       arg->accept(this, 0); // the function symbol is at the top of the stack
     }
-    _inFunctionArgs = false; //FIXME really needed?
   }
 
   _pf.TEXT();
@@ -734,8 +732,22 @@ void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
 }
 
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
-  // TODO
-  
+  ASSERT_SAFE_EXPRESSIONS;
+
+  // symbol is validated in type checker, we are sure it exists
+  auto symbol = _symtab.find(_currentFunctionName, 1);
+  auto rettype = cdk::functional_type::cast(symbol->type())->output(0);
+  auto rettype_name = rettype->name();
+
+  if (rettype_name != cdk::TYPE_VOID) {
+    // acceptCovariantNode(rettype, node->retval(), lvl + 2);
+    node->expression()->accept(this, lvl + 2);
+    // TODO: for values bigger than 64 bits alloc space in memory and return pointer
+  }
+
+  _pf.JMP(_currentBodyRetLabel);
+
+  _visitedFinalInstruction = true;
 }
 
 void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int lvl) {

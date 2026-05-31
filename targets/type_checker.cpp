@@ -109,7 +109,7 @@ void p6::type_checker::processUnaryExpression(cdk::unary_operation_node *const n
   node->argument()->accept(this, lvl + 2);
 
   if (node->argument()->is_typed(cdk::TYPE_UNSPEC)) {
-    node->argument()->type(cdk::primitive_type::create(4, cdk::TYPE_BALANCED3));
+    node->argument()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
   } else if (!node->argument()->is_typed(cdk::TYPE_BALANCED3)
         && !(acceptReal && node->argument()->is_typed(cdk::TYPE_POSIT3))) {
     throw std::string("wrong type in argument of unary expression");
@@ -398,7 +398,7 @@ void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
     child->accept(this, lvl);
 
     if (child->is_typed(cdk::TYPE_UNSPEC)) {
-      child->type(cdk::primitive_type::create(4, cdk::TYPE_BALANCED3));
+      child->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
     } else if (!child->is_typed(cdk::TYPE_BALANCED3) && !child->is_typed(cdk::TYPE_TAKUM3)
           && !child->is_typed(cdk::TYPE_STRING)) {
       throw std::string("wrong type for argument " + std::to_string(i + 1) + " of print instruction");
@@ -575,10 +575,10 @@ void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   node->expression()->accept(this, lvl + 2);
 
   if (node->expression()->is_typed(cdk::TYPE_UNSPEC)) {
-    node->expression()->type(cdk::primitive_type::create(4, cdk::TYPE_BALANCED3));
+    node->expression()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
   }
 
-  node->type(cdk::primitive_type::create(4, cdk::TYPE_BALANCED3));
+  node->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
