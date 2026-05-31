@@ -10,29 +10,25 @@
 void p6::postfix_writer::do_nil_node(cdk::nil_node * const node, int lvl) {
   // EMPTY
 }
+
 void p6::postfix_writer::do_data_node(cdk::data_node * const node, int lvl) {
   // EMPTY
 }
+
 void p6::postfix_writer::do_double_node(cdk::double_node * const node, int lvl) {
   // EMPTY
 }
+
 void p6::postfix_writer::do_balanced3_node(cdk::balanced3_node * const node, int lvl) {
   _pf.BALANCED3(node->value()); // push a balanced3 literal
 }
+
 void p6::postfix_writer::do_posit3_node(cdk::posit3_node * const node, int lvl) {
   // EMPTY
 }
+
 void p6::postfix_writer::do_takum3_node(cdk::takum3_node * const node, int lvl) {
   _pf.TAKUM3(node->value()); // push a takum3 literal
-}
-void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
-  // EMPTY
-}
-void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
-  // EMPTY
-}
-void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
-  // EMPTY
 }
 
 //---------------------------------------------------------------------------
@@ -174,6 +170,18 @@ void p6::postfix_writer::do_ne_node(cdk::ne_node * const node, int lvl) {
 void p6::postfix_writer::do_eq_node(cdk::eq_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "eq", this, _pf, lvl);
+}
+
+void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
+  // EMPTY
+}
+
+void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
+  // EMPTY
+}
+
+void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
+  // EMPTY
 }
 
 //---------------------------------------------------------------------------
@@ -331,11 +339,9 @@ void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
   int lbl1, lbl2;
   _pf.LABEL(mklbl(lbl1 = ++_lbl));
   node->condition()->accept(this, lvl);
-  _pf.DUP32();
-  _pf.INT(1);
-  _pf.EQ();
-  _pf.JZ(mklbl(lbl2 = ++_lbl));
-  _pf.TRASH(4);
+  _pf.B2I();
+  _pf.INT(0);
+  _pf.JLE(mklbl(lbl2 = ++_lbl));
   node->block()->accept(this, lvl + 2);
   _pf.JMP(mklbl(lbl1));
   _pf.LABEL(mklbl(lbl2));
@@ -353,9 +359,13 @@ void p6::postfix_writer::do_next_node(p6::next_node *const node, int lvl) {
 
 void p6::postfix_writer::do_if_node(p6::if_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
+  
   int lbl1;
   node->condition()->accept(this, lvl);
-  _pf.JZ(mklbl(lbl1 = ++_lbl));
+  // Kleene: skip the then-branch when condition is not true (false or maybe, i.e., ≤ 0)
+  _pf.B2I();
+  _pf.INT(0);
+  _pf.JLE(mklbl(lbl1 = ++_lbl));
   node->block()->accept(this, lvl + 2);
   _pf.LABEL(mklbl(lbl1));
 }
@@ -364,9 +374,13 @@ void p6::postfix_writer::do_if_node(p6::if_node * const node, int lvl) {
 
 void p6::postfix_writer::do_if_else_node(p6::if_else_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
+
   int lbl1, lbl2;
   node->condition()->accept(this, lvl);
-  _pf.JZ(mklbl(lbl1 = ++_lbl));
+  // Kleene: jump to else when condition is not true (false or maybe, i.e., ≤ 0)
+  _pf.B2I();
+  _pf.INT(0);
+  _pf.JLE(mklbl(lbl1 = ++_lbl));
   node->thenblock()->accept(this, lvl + 2);
   _pf.JMP(mklbl(lbl2 = ++_lbl));
   _pf.LABEL(mklbl(lbl1));
