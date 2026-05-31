@@ -24,6 +24,14 @@ namespace p6 {
     }
 
   protected:
+    static std::string fixFunctionName(const std::string &name) {
+      if (name == "p6")
+        return "_main";
+      if (name == "_main")
+        return "._main";
+      return name;
+    }
+
     void processUnaryExpression(cdk::unary_operation_node *const node, int lvl, bool acceptReal);
     void processBinaryArithmeticExpression(cdk::binary_operation_node *const node, int lvl, bool acceptReal, bool acceptOnePointer, bool acceptBothPointers);
     void processBinaryComparisonExpression(cdk::binary_operation_node *const node, int lvl, bool acceptReal, bool acceptPointers);

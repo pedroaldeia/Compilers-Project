@@ -437,85 +437,80 @@ void p6::type_checker::do_if_else_node(p6::if_else_node *const node, int lvl) {
 void p6::type_checker::do_function_call_node(p6::function_call_node *const node, int lvl) {
   ASSERT_UNSPEC;
 
-  const std::string &id = node->identifier();
-  auto symbol = _symtab.find(id);
-  if (symbol == nullptr) throw std::string("symbol '" + id + "' is undeclared.");
-  if (!symbol->isFunction()) throw std::string("symbol '" + id + "' is not a function.");
+  const std::string id = fixFunctionName(node->identifier());
 
-  if (symbol->is_typed(cdk::TYPE_STRUCT)) {
-    // declare return variable for passing to function call
-    const std::string return_var_name = "$return_" + id;
-    auto return_symbol = p6::make_symbol(false, symbol->qualifier(), symbol->type(), return_var_name, false, false);
-    if (_symtab.insert(return_var_name, return_symbol)) {
-    } else {
-      // if already declared, ignore new insertion
-    }
+  auto symbol = _symtab.find(id);
+  if (symbol == nullptr)
+    throw std::string("symbol '" + id + "' is undeclared.");
+
+  if (!symbol->isFunction())
+    throw std::string("symbol '" + id + "' is not a function.");
+
+  auto functype = cdk::functional_type::cast(symbol->type());
+
+  if (node->arguments()->size() != symbol->number_of_arguments()) {
+    throw std::string(
+      "number of arguments in call (" + std::to_string(node->arguments()->size()) +
+      ") must match declaration (" + std::to_string(symbol->number_of_arguments()) + ")."
+    );
   }
 
-  node->type(symbol->type());
+  node->arguments()->accept(this, lvl + 4);
 
-  if (node->arguments()->size() == symbol->number_of_arguments()) {
-    node->arguments()->accept(this, lvl + 4);
-    for (size_t ax = 0; ax < node->arguments()->size(); ax++) {
-      if (node->argument(ax)->type() == symbol->argument_type(ax)) continue;
-      if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) && node->argument(ax)->is_typed(cdk::TYPE_BALANCED3)) continue;
-      throw std::string("type mismatch for argument " + std::to_string(ax + 1) + " of '" + id + "'.");
-    }
-  } else {
-    throw std::string(
-        "number of arguments in call (" + std::to_string(node->arguments()->size()) + ") must match declaration ("
-            + std::to_string(symbol->number_of_arguments()) + ").");
+  for (size_t ax = 0; ax < node->arguments()->size(); ax++) {
+    auto expected = symbol->argument_type(ax);
+    auto given = node->argument(ax)->type();
+
+    if (compareTypes(expected, given, true))
+      continue;
+
+    if (expected->name() == cdk::TYPE_TAKUM3 &&
+        given->name() == cdk::TYPE_BALANCED3)
+      continue;
+
+    throw std::string("type mismatch for argument " + std::to_string(ax + 1) + " of '" + id + "'.");
+  }
+
+  node->type(functype->output(0));
+
+  if (node->is_typed(cdk::TYPE_STRUCT)) {
+    const std::string return_var_name = "$return_" + id;
+    auto return_symbol = p6::make_symbol(false, symbol->qualifier(), node->type(), return_var_name, false, false);
+
+    _symtab.insert(return_var_name, return_symbol);
   }
 }
-
-//---------------------------------------------------------------------------
 
 void p6::type_checker::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
-  // ASSERT_SAFE_EXPRESSIONS;
+  ASSERT_UNSPEC;
 
-  // std::string id;
+  const std::string id = fixFunctionName(node->identifier());
 
-  // // "fix" naming issues...
-  // if (node->identifier() == "p6")
-  //   id = "_main";
-  // else if (node->identifier() == "_main")
-  //   id = "._main";
-  // else
-  //   id = node->identifier();
+  auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
 
-  // // remember symbol so that args know
-  // auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
+  std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
 
-  // std::vector < std::shared_ptr < cdk::basic_type >> argtypes;
-  // for (size_t ax = 0; ax < node->arguments()->size(); ax++)
-  //   argtypes.push_back(node->argument(ax)->type());
-  // function->set_argument_types(argtypes);
+  if (previous) {
+    if (!previous->isFunction())
+      throw std::string("conflicting declaration for '" + function->name() + "'");
 
-  // std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
-  // if (previous) {
-  //   if (false /*DAVID: FIXME: should verify fields*/) {
-  //     throw std::string("conflicting declaration for '" + function->name() + "'");
-  //   }
-  // } else {
-  //   _symtab.insert(function->name(), function);
-  //   _parent->set_new_symbol(function);
-  // }
+    if (previous->qualifier() != function->qualifier())
+      throw std::string("conflicting declaration for '" + function->name() + "'");
+
+    if (!compareTypes(previous->type(), function->type(), true))
+      throw std::string("conflicting declaration for '" + function->name() + "'");
+
+    return;
+  }
+
+  _symtab.insert(function->name(), function);
+  _parent->set_new_symbol(function);
 }
-
-//---------------------------------------------------------------------------
 
 void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
   ASSERT_UNSPEC;
 
-  std::string id;
-
-  // "fix" naming issues...
-  if (node->identifier() == "p6")
-    id = "_main";
-  else if (node->identifier() == "_main")
-    id = "._main";
-  else
-    id = node->identifier();
+  std::string id = fixFunctionName(node->identifier());
 
   _inBlockReturnType = nullptr;
 
