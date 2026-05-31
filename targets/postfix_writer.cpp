@@ -69,7 +69,11 @@ void p6::postfix_writer::do_string_node(cdk::string_node * const node, int lvl) 
 void p6::postfix_writer::do_unary_minus_node(cdk::unary_minus_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   node->argument()->accept(this, lvl); // determine the value
-  _pf.NEG(); // 2-complement
+  if (node->is_typed(cdk::TYPE_BALANCED3))
+    _pf.BNEG();
+  else if (node->is_typed(cdk::TYPE_TAKUM3))
+    _pf.TNEG();
+  // else
 }
 
 void p6::postfix_writer::do_unary_plus_node(cdk::unary_plus_node * const node, int lvl) {
@@ -87,6 +91,7 @@ void p6::postfix_writer::do_add_node(cdk::add_node * const node, int lvl) {
   else if (node->is_typed(cdk::TYPE_TAKUM3)) _pf.TADD();
   // else                                       
 }
+
 void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   node->left()->accept(this, lvl);
@@ -95,6 +100,7 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
   else if (node->is_typed(cdk::TYPE_TAKUM3)) _pf.TSUB();
   // else                                  
 }
+
 void p6::postfix_writer::do_mul_node(cdk::mul_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   node->left()->accept(this, lvl);
@@ -118,7 +124,6 @@ void p6::postfix_writer::do_mod_node(cdk::mod_node * const node, int lvl) {
   node->left()->accept(this, lvl);
   node->right()->accept(this, lvl);
 
-  // TODO: check types
   _pf.BMOD();
 }
 
@@ -151,37 +156,149 @@ void p6::postfix_writer::do_lt_node(cdk::lt_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "lt", this, _pf, lvl);
 }
+
 void p6::postfix_writer::do_le_node(cdk::le_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "le", this, _pf, lvl);
 }
+
 void p6::postfix_writer::do_ge_node(cdk::ge_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "ge", this, _pf, lvl);
 }
+
 void p6::postfix_writer::do_gt_node(cdk::gt_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "gt", this, _pf, lvl);
 }
+
 void p6::postfix_writer::do_ne_node(cdk::ne_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "ne", this, _pf, lvl);
 }
+
 void p6::postfix_writer::do_eq_node(cdk::eq_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
   emit_cmp(node, "eq", this, _pf, lvl);
 }
 
 void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
-  // EMPTY
+  ASSERT_SAFE_EXPRESSIONS;
+
+  node->argument()->accept(this, lvl);
+  _pf.TNEG();
 }
 
 void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
-  // EMPTY
+  ASSERT_SAFE_EXPRESSIONS;
+
+  int lbl_left_false = ++_lbl;
+  int lbl_left_unknown = ++_lbl;
+  int lbl_right = ++_lbl;
+  int lbl_right_false = ++_lbl;
+  int lbl_right_unknown = ++_lbl;
+  int lbl_true = ++_lbl;
+  int lbl_end = ++_lbl;
+
+  node->left()->accept(this, lvl);
+
+  // if left == -1, result is false
+  _pf.DUP32();
+  _pf.INT(-1);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_left_false));
+
+  // if left == 0, result is unknown unless right is false
+  _pf.DUP32();
+  _pf.INT(0);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_left_unknown));
+
+  // left is true, result is right
+  _pf.TRASH(4);
+  node->right()->accept(this, lvl);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_left_false));
+  _pf.TRASH(4);
+  _pf.INT(-1);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_left_unknown));
+  _pf.TRASH(4);
+
+  node->right()->accept(this, lvl);
+
+  // if right == -1, result false, else unknown
+  _pf.DUP32();
+  _pf.INT(-1);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_right_false));
+
+  _pf.TRASH(4);
+  _pf.INT(0);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_right_false));
+  _pf.TRASH(4);
+  _pf.INT(-1);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_end));
 }
 
 void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
-  // EMPTY
+  ASSERT_SAFE_EXPRESSIONS;
+
+  int lbl_left_true = ++_lbl;
+  int lbl_left_unknown = ++_lbl;
+  int lbl_right_true = ++_lbl;
+  int lbl_end = ++_lbl;
+
+  node->left()->accept(this, lvl);
+
+  // if left == true, result is true
+  _pf.DUP32();
+  _pf.INT(1);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_left_true));
+
+  // if left == unknown, result is true if right is true, else unknown
+  _pf.DUP32();
+  _pf.INT(0);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_left_unknown));
+
+  // left is false: result is right
+  _pf.TRASH(4);
+  node->right()->accept(this, lvl);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_left_unknown));
+  _pf.TRASH(4);
+
+  node->right()->accept(this, lvl);
+
+  _pf.DUP32();
+  _pf.INT(1);
+  _pf.EQ();
+  _pf.JNZ(mklbl(lbl_right_true));
+
+  // right is false or unknown => result unknown
+  _pf.TRASH(4);
+  _pf.INT(0);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_right_true));
+  _pf.TRASH(4);
+  _pf.INT(1);
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_left_true));
+  _pf.TRASH(4);
+  _pf.INT(1);
+
+  _pf.LABEL(mklbl(lbl_end));
 }
 
 //---------------------------------------------------------------------------
@@ -444,7 +561,7 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
 
   _symtab.pop(); // scope of arguments
 
-  if (node->identifier() == "og") {
+  if (node->identifier() == "p6") {
     // declare external functions
     for (std::string s : _functions_to_declare)
       _pf.EXTERN(s);

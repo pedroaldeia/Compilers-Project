@@ -205,7 +205,7 @@ void p6::type_checker::do_div_node(cdk::div_node *const node, int lvl) {
 }
 
 void p6::type_checker::do_mod_node(cdk::mod_node *const node, int lvl) {
-  processBinaryArithmeticExpression(node, lvl, true, false, false);
+  processBinaryArithmeticExpression(node, lvl, false, false, false);
 }
 
 //---------------------------------------------------------------------------
