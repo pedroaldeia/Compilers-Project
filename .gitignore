@@ -11,3 +11,4 @@ visitor_decls.h
 run_xml.sh
 *.asm
 016*
+*.p6
