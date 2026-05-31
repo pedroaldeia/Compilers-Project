@@ -24,11 +24,13 @@ namespace p6 {
     }
 
   protected:
-    void processUnaryExpression(cdk::unary_operation_node *const node, int lvl);
-    void processBinaryExpression(cdk::binary_operation_node *const node, int lvl);
+    void processUnaryExpression(cdk::unary_operation_node *const node, int lvl, bool acceptReal);
+    void processBinaryArithmeticExpression(cdk::binary_operation_node *const node, int lvl, bool acceptReal, bool acceptOnePointer, bool acceptBothPointers);
+    void processBinaryComparisonExpression(cdk::binary_operation_node *const node, int lvl, bool acceptReal, bool acceptPointers);
+
     template<typename T>
-    void process_literal(cdk::literal_node<T> *const node, int lvl) {
-    }
+    void process_literal(cdk::literal_node<T> *const node, int lvl) {}
+    bool compareTypes(std::shared_ptr<cdk::basic_type> left, std::shared_ptr<cdk::basic_type> right, bool lax);
 
   public:
     // do not edit these lines
