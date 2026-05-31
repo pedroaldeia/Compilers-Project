@@ -152,7 +152,6 @@ static std::ostringstream strlit;
  /* ====================================================================== */
 
 "\""                  yy_push_state(X_STRING);
-<X_STRING>"\\0"       yy_push_state(X_ZERO);
 <X_STRING>"\\"        yy_push_state(X_SPECIAL);
 <X_STRING>"\""        { 
                         yylval.s = new std::string(strlit.str());
@@ -160,13 +159,14 @@ static std::ostringstream strlit;
                         yy_pop_state();
                         return tSTRING;
                       }
-<X_STRING>\0                    yyerror("NUL not allowed in string literal.");
-<X_STRING>\n                    yyerror("LF not allowed in string literal.");
-<X_STRING>.                     strlit << *yytext;
+<X_STRING>\0          yyerror("NUL not allowed in string literal.");
+<X_STRING>\n          yyerror("LF not allowed in string literal.");
+<X_STRING>.           strlit << *yytext;
 
 <X_SPECIAL>n          strlit << '\n'; yy_pop_state();
 <X_SPECIAL>r          strlit << '\r'; yy_pop_state();
 <X_SPECIAL>t          strlit << '\t'; yy_pop_state();
+<X_SPECIAL>0          yy_push_state(X_ZERO);
 <X_SPECIAL>"\""       strlit << '\"'; yy_pop_state();
 <X_SPECIAL>"\\"       strlit << '\\'; yy_pop_state();
 
@@ -180,8 +180,8 @@ static std::ostringstream strlit;
                       }
 <X_SPECIAL>.          strlit << *yytext; yy_pop_state();
 
-<X_ZERO>"\""                yy_pop_state(); yyless(0);
-<X_ZERO>.|\n                ; //-- Ignore string after /0
+<X_ZERO>"\""          yy_pop_state(); yy_pop_state(); yyless(0);
+<X_ZERO>.|\n          ; //-- Ignore string after /0
 
   
   /* ====================================================================== */

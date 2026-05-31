@@ -414,6 +414,15 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   // The ProgramNode (representing the whole program) doubles as a
   // main function node.
 
+  // TODO CHECK THIS
+  auto oldFunction = _function;
+  auto oldFunctionName = _currentFunctionName;
+
+  _function = p6::make_symbol(false, tPUBLIC, node->type(), "_main", false, true);
+  _currentFunctionName = _function->name();
+
+  _currentBodyRetLabel = mklbl(++_lbl);
+
   // generate the main function (RTS mandates that its name be "_main")
   _pf.TEXT();
   _pf.ALIGN();
@@ -425,11 +434,16 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   node->block()->accept(this, lvl);
   _functionLabels.pop();
 
+  _pf.LABEL(_currentBodyRetLabel);
+
   // end the main function
   _pf.INT(0);
   _pf.STFVAL32I();
   _pf.LEAVE();
   _pf.RET();
+
+  _currentFunctionName = oldFunctionName;
+  _function = oldFunction;
 
   // these are just a few library function imports
   _pf.EXTERN("readi");
@@ -735,8 +749,7 @@ void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
   // symbol is validated in type checker, we are sure it exists
-  auto symbol = _symtab.find(_currentFunctionName, 1);
-  auto rettype = cdk::functional_type::cast(symbol->type())->output(0);
+  auto rettype = cdk::functional_type::cast(_function->type())->output(0);
   auto rettype_name = rettype->name();
 
   if (rettype_name != cdk::TYPE_VOID) {
