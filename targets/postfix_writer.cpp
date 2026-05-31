@@ -170,6 +170,17 @@ void p6::postfix_writer::do_mod_node(cdk::mod_node * const node, int lvl) {
   node->right()->accept(this, lvl);
 
   _pf.BMOD();
+
+  // balanced3_div rounds to nearest, but % must truncate toward zero.
+  int lbl = ++_lbl;
+  _pf.DUP64();
+  _pf.B2I();
+  _pf.INT(0);
+  // if mod result less than 0 add right val again
+  _pf.JGE(mklbl(lbl));
+  node->right()->accept(this, lvl);
+  _pf.BADD();
+  _pf.LABEL(mklbl(lbl));
 }
 
 // Helper: emit a comparison via an RTS call.  All families return balanced3_t
