@@ -761,15 +761,15 @@ void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int
 }
 
 void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, int lvl) {
-  // TODO
-  // Og impl bellow
-  // ASSERT_SAFE
-  // ;
-  // node->argument()->accept(this, lvl);
-  // _pf.INT(3);
-  // _pf.SHTL();
-  // _pf.ALLOC(); // allocate
-  // _pf.SP(); // put base pointer in stack
+  ASSERT_SAFE_EXPRESSIONS;
+
+  auto ref = cdk::reference_type::cast(node->type())->referenced();
+  node->argument()->accept(this, lvl);
+
+  _pf.INT(std::max(static_cast<size_t>(1), ref->size())); // in case of void, alloc 1 bite
+  _pf.MUL();
+  _pf.ALLOC();
+  _pf.SP();
 }
 
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
@@ -877,5 +877,11 @@ void p6::postfix_writer::do_null_node(p6::null_node *const node, int lvl) {
 }
 
 void p6::postfix_writer::do_index_node(p6::index_node *const node, int lvl) {
-  // TODO
+  ASSERT_SAFE_EXPRESSIONS;
+
+  node->base()->accept(this, lvl + 2);
+  node->index()->accept(this, lvl + 2);
+  _pf.INT(node->type()->size());
+  _pf.MUL();
+  _pf.ADD();
 }
