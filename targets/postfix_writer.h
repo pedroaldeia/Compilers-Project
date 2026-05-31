@@ -6,6 +6,7 @@
 #include <stack>
 #include <set>
 #include <optional>
+#include <vector>
 #include <cdk/emitters/basic_postfix_emitter.h>
 
 namespace p6 {
@@ -22,7 +23,7 @@ namespace p6 {
     bool _errors, _inFunction, _inFunctionName, _inFunctionArgs, _inFunctionBody;
     bool _inForInit;
     bool _returnSeen; // when building a function
-    std::stack<int> _forIni, _forStep, _forEnd; // for break/repeat
+    std::vector<int> _forIni, _forStep, _forEnd; // for break/repeat
     std::stack<bool> _globals; // for deciding whether a variable is global or not
     std::shared_ptr<p6::symbol> _function; // for keeping track of the current function and its arguments
     int _offset; // current framepointer offset (0 means no vars defined)
