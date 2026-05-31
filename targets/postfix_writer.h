@@ -15,6 +15,9 @@ namespace p6 {
   //! Traverse syntax tree and generate the corresponding assembly code.
   //!
   class postfix_writer: public basic_ast_visitor {
+    enum class Context { Args, Body, Global };
+    std::stack<Context> _context;
+    
     cdk::symbol_table<p6::symbol> &_symtab;
 
     std::set<std::string> _functions_to_declare;
@@ -32,6 +35,7 @@ namespace p6 {
     // remember function name for resolving '@'
     std::string _currentFunctionName;
     std::string _currentBodyRetLabel; // where to jump when a return occurs of an exclusive section ends
+    std::stack<std::shared_ptr<p6::symbol>> _functions; // for keeping track of the current function and its arguments
 
     bool _forceOutsideFunction = false; // whether to force future declarations to be global
     std::stack<std::string> _functionLabels; // (history of) label of current visiting function
@@ -49,6 +53,7 @@ namespace p6 {
         basic_ast_visitor(compiler), _symtab(symtab), _errors(false), _inFunction(false), _inFunctionName(false), _inFunctionArgs(
             false), _inFunctionBody(false), _inForInit(false), _returnSeen(false), _function(nullptr), _offset(0), _lvalueType(
             cdk::TYPE_VOID), _currentFunctionName(""), _currentBodyRetLabel(""), _pf(pf), _lbl(0) {
+      _context.push(Context::Global);
     }
 
   public:

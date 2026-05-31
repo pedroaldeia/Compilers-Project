@@ -268,12 +268,6 @@ void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
 
 //---------------------------------------------------------------------------
 
-void p6::postfix_writer::do_variable_node(cdk::variable_node * const node, int lvl) {
-  ASSERT_SAFE_EXPRESSIONS;
-  // simplified generation: all variables are global
-  _pf.ADDR(node->name());
-}
-
 void p6::postfix_writer::do_rvalue_node(cdk::rvalue_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
@@ -538,6 +532,7 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _offset = 8; // prepare for arguments (4: remember to account for return address)
   _symtab.push(); // scope of args
 
+  _context.push(Context::Args);
   if (node->arguments()->size() > 0) {
     for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
       cdk::basic_node *arg = node->arguments()->node(ix);
@@ -545,6 +540,7 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
       arg->accept(this, 0); // the function symbol is at the top of the stack
     }
   }
+  _context.pop();
 
   _pf.TEXT();
   _pf.ALIGN();
@@ -580,7 +576,18 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
 }
 
 void p6::postfix_writer::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
-  // TODO
+  ASSERT_SAFE_EXPRESSIONS;
+
+  if (_inFunctionBody) {
+    error(node->lineno(), "cannot declare function in body");
+    return;
+  }
+
+  if (!new_symbol()) return;
+
+  auto function = new_symbol();
+  _functions_to_declare.insert(function->name());
+  reset_new_symbol();
 }
 
 void p6::postfix_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {
@@ -640,6 +647,7 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
+  _context.push(Context::Body);
   _symtab.push(); // for block-local variables
 
   if (node->has_declarations())
@@ -661,6 +669,7 @@ void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
   _visitedFinalInstruction = false;
 
   _symtab.pop();
+  _context.pop();
 }
 
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
@@ -706,13 +715,135 @@ void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, i
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  _pf.INT(node->expression()->type()->size());
+  _pf.SINT(node->expression()->type()->size());
+}
+
+void p6::postfix_writer::do_variable_node(cdk::variable_node * const node, int lvl) {
+  ASSERT_SAFE_EXPRESSIONS;
+
+  const std::string &id = node->name();
+  auto symbol = _symtab.find(id);
+
+  if (symbol == nullptr) {
+    error(node->lineno(), "undeclared variable '" + id + "'");
+    _errors = true;
+    return;
+  }
+
+  if (symbol->global()) {
+    _pf.ADDR(symbol->name());
+  } else {
+    _pf.LOCAL(symbol->offset());
+  }
 }
 
 void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  
+  auto id = node->identifier();
+  auto function = _functions.size() > 0 ? _functions.top() : nullptr;
+
+  if (node->qualifier() == tFORWARD || node->qualifier() == tEXTERN) {
+    if (function == nullptr)
+      _functions_to_declare.insert(id);
+    else
+      error(node->lineno(), ": trying to declare global in block");
+    return;
+  }
+
+  int offset = 0;
+  int typesize = node->type()->size();
+
+  if (_context.top() == Context::Body) {
+    _offset -= typesize;
+    offset = _offset;
+  } else if (_context.top() == Context::Args) {
+    offset = _offset;
+    _offset += typesize;
+  } else {
+    offset = 0;
+    _functions_to_declare.erase(id);
+  }
+
+  auto symbol = new_symbol();
+  if (symbol) {
+    symbol->offset(offset);
+    reset_new_symbol();
+  }
+
+  if (_context.top() == Context::Body) {
+    if (node->initializer()) {
+      node->initializer()->accept(this, lvl);
+
+      if (node->is_typed(cdk::TYPE_BALANCED3) ||
+          node->is_typed(cdk::TYPE_STRING) ||
+          node->is_typed(cdk::TYPE_POINTER) ||
+          node->is_typed(cdk::TYPE_FUNCTIONAL)) {
+        _pf.LOCAL(symbol->offset());
+        _pf.STINT();
+
+      } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+        if (node->initializer()->is_typed(cdk::TYPE_BALANCED3))
+          _pf.B2T();
+
+        _pf.LOCAL(symbol->offset());
+        _pf.STTAKUM3();
+
+      } else {
+        error(node->lineno(), ": cannot initialize '" + id + "'");
+        _errors = true;
+      }
+    }
+
+  } else if (function == nullptr) {
+    if (node->initializer() == nullptr) {
+      _pf.BSS();
+      _pf.ALIGN();
+      _pf.LABEL(id);
+      _pf.SALLOC(typesize);
+
+    } else if (node->is_typed(cdk::TYPE_BALANCED3) ||
+               node->is_typed(cdk::TYPE_TAKUM3) ||
+               node->is_typed(cdk::TYPE_POINTER) ||
+               node->is_typed(cdk::TYPE_FUNCTIONAL)) {
+      _pf.DATA();
+      _pf.ALIGN();
+      _pf.LABEL(id);
+
+      if (node->is_typed(cdk::TYPE_BALANCED3)) {
+        auto b3ini = dynamic_cast<cdk::balanced3_node*>(node->initializer());
+        if (b3ini) {
+          _pf.SBALANCED3(b3ini->value());
+        } else {
+          error(node->lineno(), ": non-literal initializer for global balanced3 '" + id + "'");
+          _errors = true;
+        }
+      } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+        auto b3ini = dynamic_cast<cdk::balanced3_node*>(node->initializer());
+        auto t3ini = dynamic_cast<cdk::takum3_node*>(node->initializer());
+        if (b3ini) {
+          _pf.STAKUM3(cdk::takum3_type::value_type(b3ini->value()));
+        } else if (t3ini) {
+          _pf.STAKUM3(t3ini->value());
+        } else {
+          error(node->lineno(), ": non-literal initializer for global takum3 '" + id + "'");
+          _errors = true;
+        }
+      } else {
+        node->initializer()->accept(this, lvl);
+      }
+
+    } else if (node->is_typed(cdk::TYPE_STRING)) {
+      _pf.DATA();
+      _pf.ALIGN();
+      _pf.LABEL(id);
+      node->initializer()->accept(this, lvl);
+
+    } else {
+      error(node->lineno(), ": '" + id + "' has unexpected initializer");
+      _errors = true;
+    }
+  }
 }
 
 //---------------------------------------------------------------------------
@@ -745,7 +876,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
 //     }
 
 //     acceptCovariantNode(node->type(), node->initializer(), lvl);
-//     if (node->is_typed(cdk::TYPE_DOUBLE)) {
+//     if (node->is_typed(cdk::TYPE_TAKUM3)) {
 //       _pf.LOCAL(symbol->offset());
 //       _pf.STDOUBLE();
 //     } else {
@@ -790,7 +921,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
 
 //   _pf.LABEL(symbol->name());
 
-//   if (node->is_typed(cdk::TYPE_DOUBLE) && node->initializer()->is_typed(cdk::TYPE_INT)) {
+//   if (node->is_typed(cdk::TYPE_TAKUM3) && node->initializer()->is_typed(cdk::TYPE_BALANCED3)) {
 //     // The global declaration `double d = 1;` has to alloc a double and not an integer,
 //     // so we can't visit the integer_node.
 //     auto int_node = dynamic_cast<cdk::integer_node*>(node->initializer());

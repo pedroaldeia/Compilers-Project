@@ -582,15 +582,41 @@ void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
-  ASSERT_UNSPEC;
+  // TODO: CHECK THIS
 
-  auto symbol = _symtab.find(node->identifier());
+  auto id = node->identifier();
 
-  if (symbol == nullptr) {
-    throw std::string("undeclared variable '" + node->identifier() + "'");
+  if (node->qualifier() == tFORWARD) {
+    auto existing = _symtab.find(id);
+    if (existing == nullptr) {
+      auto sym = p6::make_symbol(false, node->qualifier(), node->type(), id, false, false, true);
+      _symtab.insert(id, sym);
+      _parent->set_new_symbol(sym);
+    } else {
+      _parent->set_new_symbol(existing);
+    }
+    return;
   }
 
-  node->type(symbol->type());
+  // Avoid double-registration if this node was already visited.
+  auto existing = _symtab.find(id);
+  if (existing != nullptr) {
+    _parent->set_new_symbol(existing);
+    return;
+  }
+
+  if (node->initializer()) {
+    node->initializer()->accept(this, lvl + 2);
+    if (node->type()->name() == cdk::TYPE_UNSPEC) {
+      node->type(node->initializer()->type());
+    } else if (node->initializer()->is_typed(cdk::TYPE_UNSPEC)) {
+      node->initializer()->type(node->type());
+    }
+  }
+
+  auto sym = p6::make_symbol(false, node->qualifier(), node->type(), id, node->initializer() != nullptr, false);
+  _symtab.insert(id, sym);
+  _parent->set_new_symbol(sym);
 }
 
 void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
