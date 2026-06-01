@@ -336,12 +336,16 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   _currentBodyRetLabel = mklbl(++_lbl);
 
   // generate the main function (RTS mandates that its name be "_main")
+  frame_size_calculator lsc(_compiler, _symtab, _function);
+  node->accept(&lsc, lvl);
+
   _pf.TEXT();
   _pf.ALIGN();
   _pf.GLOBAL("_main", _pf.FUNC());
   _pf.LABEL("_main");
-  _pf.ENTER(0);  // Simple doesn't implement local variables
+  _pf.ENTER(lsc.localsize());
 
+  _offset = 0;
   _functionLabels.push("_main");
   node->block()->accept(this, lvl);
   _functionLabels.pop();
@@ -775,8 +779,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
     if (node->initializer()) {
       node->initializer()->accept(this, lvl);
 
-      if (node->is_typed(cdk::TYPE_BALANCED3) ||
-          node->is_typed(cdk::TYPE_STRING) ||
+      if (node->is_typed(cdk::TYPE_STRING) ||
           node->is_typed(cdk::TYPE_POINTER) ||
           node->is_typed(cdk::TYPE_FUNCTIONAL)) {
         _pf.LOCAL(symbol->offset());
@@ -788,6 +791,10 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
 
         _pf.LOCAL(symbol->offset());
         _pf.STTAKUM3();
+
+      } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
+        _pf.LOCAL(symbol->offset());
+        _pf.STBALANCED3();
 
       } else {
         error(node->lineno(), ": cannot initialize '" + id + "'");
