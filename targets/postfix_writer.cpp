@@ -805,7 +805,8 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
     } else if (node->is_typed(cdk::TYPE_BALANCED3) ||
                node->is_typed(cdk::TYPE_TAKUM3) ||
                node->is_typed(cdk::TYPE_POINTER) ||
-               node->is_typed(cdk::TYPE_FUNCTIONAL)) {
+               node->is_typed(cdk::TYPE_FUNCTIONAL) ||
+               node->is_typed(cdk::TYPE_STRING)) {
       _pf.DATA();
       _pf.ALIGN();
       _pf.LABEL(id);
@@ -829,16 +830,17 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
           error(node->lineno(), ": non-literal initializer for global takum3 '" + id + "'");
           _errors = true;
         }
+      } else if (node->is_typed(cdk::TYPE_STRING)) {
+        auto strini = dynamic_cast<cdk::string_node*>(node->initializer());
+        if (strini) {
+          _pf.SSTRING(std::string(strini->value()));
+        } else {
+          error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
+          _errors = true;
+        }
       } else {
         node->initializer()->accept(this, lvl);
       }
-
-    } else if (node->is_typed(cdk::TYPE_STRING)) {
-      _pf.DATA();
-      _pf.ALIGN();
-      _pf.LABEL(id);
-      node->initializer()->accept(this, lvl);
-
     } else {
       error(node->lineno(), ": '" + id + "' has unexpected initializer");
       _errors = true;
