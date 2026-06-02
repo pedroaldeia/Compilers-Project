@@ -266,17 +266,45 @@ void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
 void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
+  int lbl_false = ++_lbl;
+  int lbl_end = ++_lbl;
+
   node->left()->accept(this, lvl);
+  _pf.DUP64();
+  _pf.B2I();
+  _pf.INT(0);
+  _pf.JLE(mklbl(lbl_false)); // false or maybe => don't eval right
+  _pf.TRASH(8);
+
   node->right()->accept(this, lvl);
-  _pf.KAND();
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_false));
+  // left value is still on stack as result
+
+  _pf.LABEL(mklbl(lbl_end));
 }
 
 void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
+  int lbl_true_or_maybe = ++_lbl;
+  int lbl_end = ++_lbl;
+
   node->left()->accept(this, lvl);
+  _pf.DUP64();
+  _pf.B2I();
+  _pf.INT(0);
+  _pf.JGE(mklbl(lbl_true_or_maybe)); // true or maybe => don't eval right
+  _pf.TRASH(8);
+
   node->right()->accept(this, lvl);
-  _pf.KOR();
+  _pf.JMP(mklbl(lbl_end));
+
+  _pf.LABEL(mklbl(lbl_true_or_maybe));
+  // left value is still on stack as result
+
+  _pf.LABEL(mklbl(lbl_end));
 }
 
 //---------------------------------------------------------------------------
@@ -406,6 +434,8 @@ void p6::postfix_writer::do_evaluation_node(p6::evaluation_node * const node, in
     _pf.TRASH(8); // delete the evaluated balanced3 value
   } else if (node->argument()->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.TRASH(16); // delete the evaluated 16-byte logarithmic real value
+  } else if (node->argument()->is_typed(cdk::TYPE_INT)) {
+    _pf.TRASH(4); // delete the evaluated integer value
   } else if (node->argument()->is_typed(cdk::TYPE_STRING)) {
     _pf.TRASH(4); // delete the evaluated value's address
   } else {
@@ -663,9 +693,9 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
     if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) && arg->is_typed(cdk::TYPE_BALANCED3)) {
       _pf.B2T();
-    } else {
-      args_size += arg->type()->size();
-    }
+    } 
+    
+    args_size += symbol->argument_type(ax)->size();
   }
 
   if (returns_wide) {
@@ -680,15 +710,14 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   if (returns_wide) {
     _pf.TRASH(args_size + 4); // args + hidden ptr
     _pf.LDTAKUM3();           // load from saved return-buffer ptr
-  } else if (args_size > 0)
+  } else if (args_size > 0) {
     _pf.TRASH(args_size);
+  }
 
   if (node->is_typed(cdk::TYPE_VOID)) {
     // nothing
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.LDFVAL64I(); // load actual 8-byte result
-  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
-    _pf.LDTAKUM3();  // load actual 16-byte result
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
              node->is_typed(cdk::TYPE_STRING) ||
              node->is_typed(cdk::TYPE_INT)) {
