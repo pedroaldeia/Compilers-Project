@@ -90,6 +90,7 @@ void p6::postfix_writer::do_add_node(cdk::add_node * const node, int lvl) {
   if (node->is_typed(cdk::TYPE_TAKUM3) && node->left()->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.B2T();
   } else if (node->is_typed(cdk::TYPE_POINTER) && node->left()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
     auto ref = cdk::reference_type::cast(node->type());
     _pf.INT(std::max(static_cast<size_t>(1), ref->referenced()->size()));
     _pf.MUL();
@@ -99,6 +100,7 @@ void p6::postfix_writer::do_add_node(cdk::add_node * const node, int lvl) {
   if (node->is_typed(cdk::TYPE_TAKUM3) && node->right()->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.B2T();
   } else if (node->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
     auto ref = cdk::reference_type::cast(node->type());
     _pf.INT(std::max(static_cast<size_t>(1), ref->referenced()->size()));
     _pf.MUL();
@@ -118,6 +120,7 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
   if (node->is_typed(cdk::TYPE_TAKUM3) && node->left()->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.B2T();
   } else if (node->is_typed(cdk::TYPE_POINTER) && node->left()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
     auto ref = cdk::reference_type::cast(node->type());
     _pf.INT(std::max(static_cast<size_t>(1), ref->referenced()->size()));
     _pf.MUL();
@@ -127,6 +130,7 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
   if (node->is_typed(cdk::TYPE_TAKUM3) && node->right()->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.B2T();
   } else if (node->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
     auto ref = cdk::reference_type::cast(node->type());
     _pf.INT(std::max(static_cast<size_t>(1), ref->referenced()->size()));
     _pf.MUL();
@@ -277,6 +281,8 @@ void p6::postfix_writer::do_rvalue_node(cdk::rvalue_node * const node, int lvl) 
     _pf.LDBALANCED3();
   else if (node->is_typed(cdk::TYPE_TAKUM3))
     _pf.LDTAKUM3();
+  else if (node->is_typed(cdk::TYPE_STRING) || node->is_typed(cdk::TYPE_POINTER) || node->is_typed(cdk::TYPE_INT))
+    _pf.LDINT();
   else
     error(node->lineno(), "unsupported rvalue type");
 }
@@ -284,38 +290,29 @@ void p6::postfix_writer::do_rvalue_node(cdk::rvalue_node * const node, int lvl) 
 void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  bool wide = node->is_typed(cdk::TYPE_TAKUM3);
-
   node->rvalue()->accept(this, lvl);
 
-  if (wide)
+  if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.DUP128();
-  else
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.DUP64();
-
-  if (new_symbol() == nullptr) {
-    node->lvalue()->accept(this, lvl);
   } else {
-    _pf.DATA();
-    _pf.ALIGN();
-    _pf.LABEL(new_symbol()->name());
-    reset_new_symbol();
-
-    if (node->is_typed(cdk::TYPE_TAKUM3))
-      _pf.STAKUM3(cdk::takum3_type::value_type(0));
-    else if (node->is_typed(cdk::TYPE_BALANCED3))
-      _pf.SBALANCED3(cdk::balanced3_type::value_type(0LL));
-
-    _pf.TEXT();
-    node->lvalue()->accept(this, lvl);
+    _pf.DUP32(); // pointer/string/int address-sized values
   }
 
-  if (node->is_typed(cdk::TYPE_TAKUM3))
+  node->lvalue()->accept(this, lvl);
+
+  if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.STTAKUM3();
-  else if (node->is_typed(cdk::TYPE_BALANCED3))
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.STBALANCED3();
-  else
+  } else if (node->is_typed(cdk::TYPE_POINTER) ||
+             node->is_typed(cdk::TYPE_STRING) ||
+             node->is_typed(cdk::TYPE_INT)) {
+    _pf.STINT();
+  } else {
     error(node->lineno(), "unsupported assignment type");
+  }
 }
 
 //---------------------------------------------------------------------------
@@ -407,20 +404,31 @@ void p6::postfix_writer::do_evaluation_node(p6::evaluation_node * const node, in
 
 void p6::postfix_writer::do_print_node(p6::print_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
+
   for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
     auto expr = dynamic_cast<cdk::expression_node*>(node->arguments()->node(ix));
 
-    expr->accept(this, lvl); // expression to print
+    expr->accept(this, lvl);
+
     if (expr->is_typed(cdk::TYPE_BALANCED3)) {
+      _externalFunctionsToDeclare.insert("balanced3_print");
       _pf.CALL("balanced3_print");
-      _pf.TRASH(8); // delete the printed balanced3 value
+      _pf.TRASH(8);
     } else if (expr->is_typed(cdk::TYPE_TAKUM3)) {
+      _externalFunctionsToDeclare.insert("takum3_print");
       _pf.CALL("takum3_print");
+      _pf.TRASH(16);
     } else if (expr->is_typed(cdk::TYPE_STRING)) {
       _externalFunctionsToDeclare.insert("prints");
       _pf.CALL("prints");
-      _pf.TRASH(4); // delete the printed value's address
-    } else error(node->lineno(), "unsupported type for print");
+      _pf.TRASH(4);
+    } else if (expr->is_typed(cdk::TYPE_INT)) {
+      _externalFunctionsToDeclare.insert("printi");
+      _pf.CALL("printi");
+      _pf.TRASH(4);
+    } else {
+      error(node->lineno(), "unsupported type for print");
+    }
   }
 
   if (node->newline()) {
@@ -449,13 +457,18 @@ void p6::postfix_writer::do_read_node(p6::read_node * const node, int lvl) {
 
 void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
+  
   int lbl1, lbl2;
   _pf.LABEL(mklbl(lbl1 = ++_lbl));
   node->condition()->accept(this, lvl);
   _pf.B2I();
   _pf.INT(0);
   _pf.JLE(mklbl(lbl2 = ++_lbl));
+  _forIni.push_back(lbl1);
+  _forEnd.push_back(lbl2);
   node->block()->accept(this, lvl + 2);
+  _forEnd.pop_back();
+  _forIni.pop_back();
   _pf.JMP(mklbl(lbl1));
   _pf.LABEL(mklbl(lbl2));
 }
@@ -622,16 +635,16 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   _pf.CALL(node->identifier());
 
   // TODO: wut is dis??
-  _externalFunctionName = std::nullopt;
-  if (symbol == nullptr)
-    _pf.ADDR(_functionLabels.top());
+  // _externalFunctionName = std::nullopt;
+  // if (symbol == nullptr)
+  //   _pf.ADDR(_functionLabels.top());
 
-  if (_externalFunctionName) {
-    _pf.CALL(*_externalFunctionName);
-    _externalFunctionName = std::nullopt;
-  } else {
-    _pf.BRANCH();
-  }
+  // if (_externalFunctionName) {
+  //   _pf.CALL(*_externalFunctionName);
+  //   _externalFunctionName = std::nullopt;
+  // } else {
+  //   _pf.BRANCH();
+  // }
 
   if (args_size > 0) {
     _pf.TRASH(args_size);
@@ -642,15 +655,15 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.LDTAKUM3();
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
-    _pf.LDBALANCED3();
+    _pf.LDFVAL64I();
+  } else if (node->is_typed(cdk::TYPE_POINTER)) {
+    _pf.LDFVAL32I();
   } else {
     throw std::string("forbidden type");
   }
 }
 
 void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
-  ASSERT_SAFE_EXPRESSIONS;
-
   _context.push(Context::Body);
   _symtab.push(); // for block-local variables
 
@@ -708,9 +721,14 @@ void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, i
   ASSERT_SAFE_EXPRESSIONS;
 
   auto ref = cdk::reference_type::cast(node->type())->referenced();
+
   node->argument()->accept(this, lvl);
 
-  _pf.INT(std::max(static_cast<size_t>(1), ref->size())); // in case of void, alloc 1 bite
+  if (node->argument()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
+  }
+
+  _pf.INT(std::max(static_cast<size_t>(1), ref->size()));
   _pf.MUL();
   _pf.ALLOC();
   _pf.SP();
@@ -719,7 +737,7 @@ void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, i
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  _pf.SINT(node->expression()->type()->size());
+  _pf.INT(node->expression()->type()->size());
 }
 
 void p6::postfix_writer::do_variable_node(cdk::variable_node * const node, int lvl) {
@@ -838,11 +856,24 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
           _errors = true;
         }
       } else if (node->is_typed(cdk::TYPE_STRING)) {
-        auto strini = dynamic_cast<cdk::string_node*>(node->initializer());
-        if (strini) {
-          _pf.SSTRING(std::string(strini->value()));
-        } else {
-          error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
+          auto strini = dynamic_cast<cdk::string_node*>(node->initializer());
+
+          if (strini) {
+            int lbl = ++_lbl;
+
+            _pf.RODATA();
+            _pf.ALIGN();
+            _pf.LABEL(mklbl(lbl));
+            _pf.SSTRING(strini->value());
+
+            _pf.DATA();
+            _pf.SADDR(mklbl(lbl));  // store address in global variable x
+          } else {
+            error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
+            _errors = true;
+          }
+        }
+        else { error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
           _errors = true;
         }
       } else {
@@ -853,92 +884,8 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
       _errors = true;
     }
   }
-}
 
 //---------------------------------------------------------------------------
-
-// void p6::postfix_writer::do_declaration_node(p6::declaration_node const node, int lvl) {
-//   ASSERT_SAFE_EXPRESSIONS;
-  
-//   auto symbol = new_symbol();
-//   reset_new_symbol();
-
-//   int offset = 0;
-//   int typesize = node->type()->size(); // in bytes
-//   if (_inFunctionArgs) {
-//     offset = _offset;
-//     _offset += typesize;
-//   } else if (inFunction()) {
-//     _offset -= typesize;
-//     offset = _offset;
-//   } else {
-//     // global variable
-//     offset = 0;
-//   }
-//   symbol->offset(offset);
-
-//   // function local variables have to be handled separately
-//   if (inFunction()) {
-//     // nothing to do for function args or local variables without initializer
-//     if (_inFunctionArgs || node->initializer() == nullptr) {
-//       return;
-//     }
-
-//     acceptCovariantNode(node->type(), node->initializer(), lvl);
-//     if (node->is_typed(cdk::TYPE_TAKUM3)) {
-//       _pf.LOCAL(symbol->offset());
-//       _pf.STDOUBLE();
-//     } else {
-//       _pf.LOCAL(symbol->offset());
-//       _pf.STINT();
-//     }
-
-//     return;
-//   }
-
-//   if (symbol->qualifier() == tFORWARD || symbol->qualifier() == tFOREIGN) {
-//     _externalFunctionsToDeclare.insert(symbol->name());
-//     return;
-//   }
-
-//   _externalFunctionsToDeclare.erase(symbol->name());
-
-//   if (node->initializer() == nullptr) {
-//     _pf.BSS();
-//     _pf.ALIGN();
-
-//     if (symbol->qualifier() == tPUBLIC) {
-//       _pf.GLOBAL(symbol->name(), _pf.OBJ());
-//     }
-
-//     _pf.LABEL(symbol->name());
-//     _pf.SALLOC(typesize);
-//     return;
-//   }
-
-//   if (!isInstanceOf<cdk::integer_node, cdk::double_node, cdk::string_node,
-//         p6::nullptr_node, p6::function_node>(node->initializer())) {
-//     THROW_ERROR("non-literal initializer for global variable '" + symbol->name() + "'");
-//   }
-
-//   _pf.DATA();
-//   _pf.ALIGN();
-
-//   if (symbol->qualifier() == tPUBLIC) {
-//     _pf.GLOBAL(symbol->name(), _pf.OBJ());
-//   }
-
-//   _pf.LABEL(symbol->name());
-
-//   if (node->is_typed(cdk::TYPE_TAKUM3) && node->initializer()->is_typed(cdk::TYPE_BALANCED3)) {
-//     // The global declaration `double d = 1;` has to alloc a double and not an integer,
-//     // so we can't visit the integer_node.
-//     auto int_node = dynamic_cast<cdk::integer_node*>(node->initializer());
-//     _pf.SDOUBLE(int_node->value());
-//   } else {
-//     node->initializer()->accept(this, lvl);
-//   }
-// }
 
 void p6::postfix_writer::do_null_node(p6::null_node *const node, int lvl) {
   if (inFunction()) {
@@ -952,8 +899,21 @@ void p6::postfix_writer::do_index_node(p6::index_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
   node->base()->accept(this, lvl + 2);
+
+  if (dynamic_cast<cdk::lvalue_node*>(node->base()) != nullptr) {
+    _pf.LDINT();
+  }
+
   node->index()->accept(this, lvl + 2);
-  _pf.INT(node->type()->size());
+
+  if (node->index()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2I();
+  }
+
+  auto base_type = node->base()->type();
+  auto ref = cdk::reference_type::cast(base_type)->referenced();
+
+  _pf.INT(std::max(static_cast<size_t>(1), ref->size()));
   _pf.MUL();
   _pf.ADD();
 }

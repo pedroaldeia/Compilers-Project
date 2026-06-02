@@ -384,7 +384,15 @@ void p6::type_checker::do_return_node(p6::return_node *const node, int lvl) {
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_program_node(p6::program_node *const node, int lvl) {
-  // EMPTY
+  // The program node doubles as the main function, so we need to set up the function context
+  // so that return statements are allowed at the top level.
+  auto oldFunction = _function;
+  
+  _function = p6::make_symbol(false, tPUBLIC, node->type(), "_main", false, true);
+  
+  node->block()->accept(this, lvl);
+  
+  _function = oldFunction;
 }
 
 void p6::type_checker::do_evaluation_node(p6::evaluation_node *const node, int lvl) {
@@ -398,9 +406,13 @@ void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
     child->accept(this, lvl);
 
     if (child->is_typed(cdk::TYPE_UNSPEC)) {
-      child->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
-    } else if (!child->is_typed(cdk::TYPE_BALANCED3) && !child->is_typed(cdk::TYPE_TAKUM3)
-          && !child->is_typed(cdk::TYPE_STRING)) {
+      throw std::string("unspecified type for argument " + std::to_string(i + 1) + " of print instruction");
+    }
+
+    if (!child->is_typed(cdk::TYPE_BALANCED3) &&
+        !child->is_typed(cdk::TYPE_TAKUM3) &&
+        !child->is_typed(cdk::TYPE_STRING) &&
+        !child->is_typed(cdk::TYPE_INT)) {
       throw std::string("wrong type for argument " + std::to_string(i + 1) + " of print instruction");
     }
   }
@@ -546,7 +558,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
   _function = oldFunction;
 }
 
-void p6::type_checker::do_block_node(block_node* node, int lvl) {
+void p6::type_checker::do_block_node(p6::block_node *const node, int lvl) {
   // EMPTY
 }
 
@@ -572,13 +584,14 @@ void p6::type_checker::do_stack_alloc_node(p6::stack_alloc_node *const node, int
 
 void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   ASSERT_UNSPEC;
+
   node->expression()->accept(this, lvl + 2);
 
   if (node->expression()->is_typed(cdk::TYPE_UNSPEC)) {
-    node->expression()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
+    throw std::string("unspecified type in sizeof expression");
   }
 
-  node->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
+  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
@@ -626,16 +639,23 @@ void p6::type_checker::do_null_node(p6::null_node *const node, int lvl) {
 
 void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
   ASSERT_UNSPEC;
-  std::shared_ptr < cdk::reference_type > btype;
-  
+
   node->base()->accept(this, lvl + 2);
-  if (!node->base()->is_typed(cdk::TYPE_POINTER)) throw std::string("pointer expression expected in index left-value.");
-  
-  btype = cdk::reference_type::cast(node->base()->type());
-  if(btype->referenced()->name() == cdk::TYPE_FUNCTIONAL) throw std::string("cannot index function pointer.");
+  if (!node->base()->is_typed(cdk::TYPE_POINTER))
+    throw std::string("pointer expression expected in index left-value.");
+
+  auto btype = cdk::reference_type::cast(node->base()->type());
+  if (btype->referenced()->name() == cdk::TYPE_FUNCTIONAL)
+    throw std::string("cannot index function pointer.");
 
   node->index()->accept(this, lvl + 2);
-  if (!node->index()->is_typed(cdk::TYPE_INT)) throw std::string("integer expression expected in left-value index.");
+
+  if (node->index()->is_typed(cdk::TYPE_UNSPEC)) {
+    node->index()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
+  } else if (!node->index()->is_typed(cdk::TYPE_BALANCED3) &&
+             !node->index()->is_typed(cdk::TYPE_INT)) {
+    throw std::string("integer expression expected in left-value index.");
+  }
 
   node->type(btype->referenced());
 }
