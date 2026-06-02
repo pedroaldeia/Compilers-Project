@@ -77,7 +77,6 @@ static std::ostringstream strlit;
   /* ====================================================================== */
 
 (0?\.[0-9]+|[1-9][0-9]*\.[0-9]*)([Ee]([-+])?[0-9]+)?|[1-9][0-9]*([Ee]([-+])?[0-9]+) {
-                         yytext[yyleng-1] = '\0';
                          yylval.t = new cdk::takum3_type::value_type(yytext);
                          return tTAKUM;
                        }
