@@ -6,6 +6,13 @@
 #include ".auto/all_nodes.h"  // all_nodes.h is automatically generated
 #include "targets/fix_function_name.h"
 
+static std::shared_ptr<cdk::basic_type> function_return_type(std::shared_ptr<p6::symbol> f) {
+  auto t = f->type();
+  if (t->name() == cdk::TYPE_FUNCTIONAL)
+    return cdk::functional_type::cast(t)->output(0);
+  return t;
+}
+
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_nil_node(cdk::nil_node * const node, int lvl) {
@@ -558,11 +565,10 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _currentFunctionName = _function->name();
   _currentBodyRetLabel = mklbl(++_lbl);
 
-  auto rettype = _function->type();
+  auto rettype = function_return_type(_function);
 
   _offset = 8;
-  if (rettype->name() == cdk::TYPE_BALANCED3 ||
-      rettype->name() == cdk::TYPE_TAKUM3) {
+  if (rettype->name() == cdk::TYPE_TAKUM3) {
     _offset += 4;
   }
   
@@ -605,7 +611,7 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _symtab.pop(); // scope of arguments
 
   _currentFunctionName = oldFunctionName;
-_function = oldFunction;
+  _function = oldFunction;
 
   if (node->identifier() == "p6") {
     // declare external functions
@@ -640,8 +646,14 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   if (!symbol->isFunction())
     throw std::string("symbol '" + id + "' is not a function.");
 
-  bool returns_wide = node->is_typed(cdk::TYPE_BALANCED3) || node->is_typed(cdk::TYPE_TAKUM3);
+  bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3);
   size_t args_size = 0;
+
+  if (returns_wide) {
+    _pf.INT(node->type()->size());
+    _pf.ALLOC();
+    _pf.SP();
+  }
 
   // normal arguments first, right-to-left
   for (int ax = node->arguments()->size() - 1; ax >= 0; ax--) {
@@ -649,33 +661,32 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
     arg->accept(this, lvl + 2);
 
-    if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) &&
-        arg->is_typed(cdk::TYPE_BALANCED3)) {
+    if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) && arg->is_typed(cdk::TYPE_BALANCED3)) {
       _pf.B2T();
+    } else {
+      args_size += arg->type()->size();
     }
-
-    args_size += arg->type()->size();
   }
 
   if (returns_wide) {
-    // hidden return pointer pushed LAST, so it becomes EBP+8
-    _pf.INT(node->type()->size()); // 8 for balanced3, 16 for takum3
-    _pf.ALLOC();
     _pf.SP();
-    _pf.DUP32();
-
-    args_size += 4;
+    _pf.INT(args_size);
+    _pf.ADD();
+    _pf.LDINT();
   }
 
   _pf.CALL(id);
 
-  if (args_size > 0)
+  if (returns_wide) {
+    _pf.TRASH(args_size + 4); // args + hidden ptr
+    _pf.LDTAKUM3();           // load from saved return-buffer ptr
+  } else if (args_size > 0)
     _pf.TRASH(args_size);
 
   if (node->is_typed(cdk::TYPE_VOID)) {
     // nothing
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
-    _pf.LDBALANCED3(); // load actual 8-byte result
+    _pf.LDFVAL64I(); // load actual 8-byte result
   } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.LDTAKUM3();  // load actual 16-byte result
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
@@ -685,6 +696,35 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   } else {
     throw std::string("forbidden function return type");
   }
+}
+
+void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
+  ASSERT_SAFE_EXPRESSIONS;
+
+  auto rettype = function_return_type(_function);
+  auto rname = rettype->name();
+
+  if (rname == cdk::TYPE_VOID) {
+    // nothing
+  } else if (rname == cdk::TYPE_TAKUM3) {
+    node->expression()->accept(this, lvl + 2);
+
+    if (node->expression()->is_typed(cdk::TYPE_BALANCED3))
+      _pf.B2T();
+
+    _pf.LOCAL(8);   // address of hidden return ptr slot
+    _pf.LDINT();    // hidden return ptr
+    _pf.STTAKUM3();
+  } else if (rname == cdk::TYPE_BALANCED3) {
+    node->expression()->accept(this, lvl + 2);
+    _pf.STFVAL64I();
+  } else {
+    node->expression()->accept(this, lvl + 2);
+    _pf.STFVAL32I();
+  }
+
+  _pf.JMP(_currentBodyRetLabel);
+  _visitedFinalInstruction = true;
 }
 
 void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
@@ -711,37 +751,6 @@ void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
 
   _symtab.pop();
   _context.pop();
-}
-
-void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
-  ASSERT_SAFE_EXPRESSIONS;
-
-  auto rettype = _function->type();
-  auto rname = rettype->name();
-
-  if (rname == cdk::TYPE_VOID) {
-    // nothing
-  } else if (rname == cdk::TYPE_BALANCED3 || rname == cdk::TYPE_TAKUM3) {
-    node->expression()->accept(this, lvl + 2);
-
-    _pf.LOCAL(8);
-    _pf.LDINT();
-
-    if (rname == cdk::TYPE_BALANCED3)
-      _pf.STBALANCED3();
-    else
-      _pf.STTAKUM3();
-
-    _pf.LOCAL(8);
-    _pf.LDINT();
-    _pf.STFVAL32I();
-  } else {
-    node->expression()->accept(this, lvl + 2);
-    _pf.STFVAL32I();
-  }
-
-  _pf.JMP(_currentBodyRetLabel);
-  _visitedFinalInstruction = true;
 }
 
 void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int lvl) {
