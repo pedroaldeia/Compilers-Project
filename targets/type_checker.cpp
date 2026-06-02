@@ -354,7 +354,8 @@ void p6::type_checker::do_next_node(p6::next_node *const node, int lvl) {
 
 void p6::type_checker::do_return_node(p6::return_node *const node, int lvl) {
   if (_function == nullptr) {
-    throw std::string("return statement outside function");
+    if (node->expression()) node->expression()->accept(this, lvl + 2);
+    return;
   }
 
   std::shared_ptr<cdk::functional_type> functype =
@@ -518,6 +519,7 @@ void p6::type_checker::do_function_declaration_node(p6::function_declaration_nod
 }
 
 void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
+  // TODO: function definition and declaration have duplicate code...
   std::string id = fixFunctionName(node->identifier());
 
   _inBlockReturnType = nullptr;
@@ -535,9 +537,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
 
   std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
   if (previous) {
-    if (previous->forward()
-        && ((previous->qualifier() == tPUBLIC && node->qualifier() == tPUBLIC)
-            || (previous->qualifier() == tPRIVATE && node->qualifier() == tPRIVATE))) {
+    if (previous->forward()) {
       _symtab.replace(function->name(), function);
       _parent->set_new_symbol(function);
     } else {

@@ -56,7 +56,7 @@ void p6::postfix_writer::do_string_node(cdk::string_node * const node, int lvl) 
 
   if (inFunction()) {
     /* leave the address on the stack */
-    _pf.TEXT(_functionLabels.top()); // return to the TEXT segment
+    _pf.TEXT(); // return to the TEXT segment
     _pf.ADDR(mklbl(lbl1)); // the string to be stored
   } else {
     _pf.DATA(); // return to the DATA segment
@@ -533,7 +533,6 @@ void p6::postfix_writer::do_if_else_node(p6::if_else_node * const node, int lvl)
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
-  // TODO
   ASSERT_SAFE_EXPRESSIONS;
   
   if (_inFunctionBody) {
@@ -557,12 +556,10 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _symtab.push(); // scope of args
 
   _context.push(Context::Args);
-  if (node->arguments()->size() > 0) {
-    for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
-      cdk::basic_node *arg = node->arguments()->node(ix);
-      if (arg == nullptr) break; // this means an empty sequence of arguments
-      arg->accept(this, 0); // the function symbol is at the top of the stack
-    }
+  for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
+    cdk::basic_node *arg = node->arguments()->node(ix);
+    if (arg == nullptr) break; // this means an empty sequence of arguments
+    arg->accept(this, 0); // the function symbol is at the top of the stack
   }
   _context.pop();
 
@@ -581,7 +578,9 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   // the following flag is a slight hack: it won't work with nested functions
   _inFunctionBody = true;
   os() << "        ;; before body " << std::endl;
+  _functionLabels.push(_function->name());
   node->block()->accept(this, lvl + 4); // block has its own scope
+  _functionLabels.pop();
   os() << "        ;; after body " << std::endl;
   _inFunctionBody = false;
   _returnSeen = false;
