@@ -494,8 +494,6 @@ void p6::type_checker::do_function_call_node(p6::function_call_node *const node,
 }
 
 void p6::type_checker::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
-  ASSERT_UNSPEC;
-
   const std::string id = fixFunctionName(node->identifier());
 
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
@@ -520,8 +518,6 @@ void p6::type_checker::do_function_declaration_node(p6::function_declaration_nod
 }
 
 void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
-  ASSERT_UNSPEC;
-
   std::string id = fixFunctionName(node->identifier());
 
   _inBlockReturnType = nullptr;
