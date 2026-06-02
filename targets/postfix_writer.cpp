@@ -549,6 +549,11 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _currentBodyRetLabel = mklbl(++_lbl);
 
   _offset = 8; // prepare for arguments (4: remember to account for return address)
+
+  auto rettype = cdk::functional_type::cast(_function->type())->output(0);
+  if (rettype->name() == cdk::TYPE_TAKUM3) {
+    _offset += 4; // hidden return pointer at ebp+8
+  }
   _symtab.push(); // scope of args
 
   _context.push(Context::Args);
@@ -610,57 +615,68 @@ void p6::postfix_writer::do_function_declaration_node(p6::function_declaration_n
 }
 
 void p6::postfix_writer::do_function_call_node(p6::function_call_node *const node, int lvl) {
-  // TODO: check if function
   ASSERT_SAFE_EXPRESSIONS;
 
   const std::string &id = node->identifier();
-  auto symbol = _symtab.find(id);
-  if (symbol == nullptr) throw std::string("symbol '" + id + "' is undeclared.");
-  if (!symbol->isFunction()) throw std::string("symbol '" + id + "' is not a function.");
 
-  std::shared_ptr<cdk::functional_type> func_type = cdk::functional_type::cast(symbol->type());
+  auto symbol = _symtab.find(id);
+  if (symbol == nullptr)
+    throw std::string("symbol '" + id + "' is undeclared.");
+  if (!symbol->isFunction())
+    throw std::string("symbol '" + id + "' is not a function.");
+
+  bool returns_takum =
+      node->is_typed(cdk::TYPE_TAKUM3);
 
   size_t args_size = 0;
-  // arguments must be visited in reverse order since the first argument has to be
-  // on top of the stack
+
+  // hidden return area for 128-bit values
+  if (returns_takum) {
+    _pf.INT(16);
+    _pf.ALLOC();
+    _pf.SP(); // pointer to return area
+    args_size += 4; // hidden pointer argument
+  }
+
   for (int ax = node->arguments()->size() - 1; ax >= 0; ax--) {
-    cdk::expression_node *arg = dynamic_cast<cdk::expression_node*>(node->arguments()->node(ax));
+    auto arg =
+        dynamic_cast<cdk::expression_node*>(node->arguments()->node(ax));
+
     arg->accept(this, lvl + 2);
 
-    if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) && arg->is_typed(cdk::TYPE_BALANCED3)) {
+    if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) &&
+        arg->is_typed(cdk::TYPE_BALANCED3)) {
       _pf.B2T();
     }
 
     args_size += arg->type()->size();
   }
 
-  _pf.CALL(node->identifier());
+  _pf.CALL(id);
 
-  // TODO: wut is dis??
-  // _externalFunctionName = std::nullopt;
-  // if (symbol == nullptr)
-  //   _pf.ADDR(_functionLabels.top());
-
-  // if (_externalFunctionName) {
-  //   _pf.CALL(*_externalFunctionName);
-  //   _externalFunctionName = std::nullopt;
-  // } else {
-  //   _pf.BRANCH();
-  // }
-
-  if (args_size > 0) {
+  if (args_size > 0)
     _pf.TRASH(args_size);
-  }
 
-  if (!node->is_typed(cdk::TYPE_VOID)) {
+  if (node->is_typed(cdk::TYPE_VOID)) {
+    // nothing
+
+  } else if (node->is_typed(cdk::TYPE_POINTER) ||
+             node->is_typed(cdk::TYPE_STRING) ||
+             node->is_typed(cdk::TYPE_INT)) {
+
     _pf.LDFVAL32I();
-  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
-    _pf.LDTAKUM3();
+
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
+
     _pf.LDFVAL64I();
-  } else if (node->is_typed(cdk::TYPE_POINTER)) {
-    _pf.LDFVAL32I();
+
+  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+
+    // value already lives in caller-allocated return area
+    // leave it on stack
+
   } else {
+
     throw std::string("forbidden type");
   }
 }
@@ -694,18 +710,26 @@ void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  // symbol is validated in type checker, we are sure it exists
   auto rettype = cdk::functional_type::cast(_function->type())->output(0);
-  auto rettype_name = rettype->name();
 
-  if (rettype_name != cdk::TYPE_VOID) {
-    // acceptCovariantNode(rettype, node->retval(), lvl + 2);
+  if (rettype->name() == cdk::TYPE_TAKUM3) {
     node->expression()->accept(this, lvl + 2);
-    // TODO: for values bigger than 64 bits alloc space in memory and return pointer
+
+    _pf.LOCAL(8);
+    _pf.LDINT();
+    _pf.STTAKUM3();
+  } else if (rettype->name() == cdk::TYPE_BALANCED3) {
+    node->expression()->accept(this, lvl + 2);
+    _pf.STFVAL64I();
+  } else if (rettype->name() == cdk::TYPE_POINTER ||
+             rettype->name() == cdk::TYPE_STRING ||
+             rettype->name() == cdk::TYPE_INT) {
+
+    node->expression()->accept(this, lvl + 2);
+    _pf.STFVAL32I();
   }
 
   _pf.JMP(_currentBodyRetLabel);
-
   _visitedFinalInstruction = true;
 }
 
