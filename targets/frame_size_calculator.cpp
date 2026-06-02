@@ -152,6 +152,8 @@ void p6::frame_size_calculator::do_if_else_node(p6::if_else_node *const node, in
 }
 
 void p6::frame_size_calculator::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
+  if (node->is_typed(cdk::TYPE_UNSPEC))
+    CHECK_TYPES(_compiler, _symtab, node);
   _localsize += node->type()->size();
 }
 

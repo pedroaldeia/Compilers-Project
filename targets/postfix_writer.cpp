@@ -318,6 +318,8 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl) {
+  ASSERT_SAFE_EXPRESSIONS;
+
   // Note that Simple doesn't have functions. Thus, it doesn't need
   // a function node. However, it must start in the main function.
   // The ProgramNode (representing the whole program) doubles as a
