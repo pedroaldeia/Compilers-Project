@@ -111,7 +111,7 @@ void p6::type_checker::processUnaryExpression(cdk::unary_operation_node *const n
   if (node->argument()->is_typed(cdk::TYPE_UNSPEC)) {
     node->argument()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
   } else if (!node->argument()->is_typed(cdk::TYPE_BALANCED3)
-        && !(acceptReal && node->argument()->is_typed(cdk::TYPE_POSIT3))) {
+        && !(acceptReal && node->argument()->is_typed(cdk::TYPE_TAKUM3))) {
     throw std::string("wrong type in argument of unary expression");
   }
 
