@@ -2,6 +2,7 @@
 #include "targets/type_checker.h"
 #include ".auto/all_nodes.h"  // automatically generated
 #include <cdk/types/primitive_type.h>
+#include "targets/fix_function_name.h"
 
 #define ASSERT_UNSPEC { if (node->type() != nullptr && !node->is_typed(cdk::TYPE_UNSPEC)) return; }
 
@@ -450,7 +451,7 @@ void p6::type_checker::do_if_else_node(p6::if_else_node *const node, int lvl) {
 void p6::type_checker::do_function_call_node(p6::function_call_node *const node, int lvl) {
   ASSERT_UNSPEC;
 
-  const std::string id = fixFunctionName(node->identifier());
+  const std::string id = fix_function_name(node->identifier());
 
   auto symbol = _symtab.find(id);
   if (symbol == nullptr)
@@ -495,7 +496,7 @@ void p6::type_checker::do_function_call_node(p6::function_call_node *const node,
 }
 
 void p6::type_checker::do_function_declaration_node(p6::function_declaration_node *const node, int lvl) {
-  const std::string id = fixFunctionName(node->identifier());
+  const std::string id = fix_function_name(node->identifier());
 
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
 
@@ -520,7 +521,7 @@ void p6::type_checker::do_function_declaration_node(p6::function_declaration_nod
 
 void p6::type_checker::do_function_definition_node(p6::function_definition_node *const node, int lvl) {
   // TODO: function definition and declaration have duplicate code...
-  std::string id = fixFunctionName(node->identifier());
+  std::string id = fix_function_name(node->identifier());
 
   _inBlockReturnType = nullptr;
 
@@ -555,7 +556,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
 }
 
 void p6::type_checker::do_block_node(p6::block_node *const node, int lvl) {
-  // EMPTY
+
 }
 
 void p6::type_checker::do_address_of_node(p6::address_of_node *const node, int lvl) {

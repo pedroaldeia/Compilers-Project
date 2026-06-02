@@ -4,6 +4,7 @@
 #include "targets/postfix_writer.h"
 #include "targets/frame_size_calculator.h"
 #include ".auto/all_nodes.h"  // all_nodes.h is automatically generated
+#include "targets/fix_function_name.h"
 
 //---------------------------------------------------------------------------
 
@@ -68,12 +69,13 @@ void p6::postfix_writer::do_string_node(cdk::string_node * const node, int lvl) 
 
 void p6::postfix_writer::do_unary_minus_node(cdk::unary_minus_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
+
   node->argument()->accept(this, lvl); // determine the value
+
   if (node->is_typed(cdk::TYPE_BALANCED3))
     _pf.BNEG();
   else if (node->is_typed(cdk::TYPE_TAKUM3))
     _pf.TNEG();
-  // else
 }
 
 void p6::postfix_writer::do_unary_plus_node(cdk::unary_plus_node * const node, int lvl) {
@@ -541,18 +543,29 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   }
 
   // remember symbol so that args and body know
-  _function = new_symbol();
-  _functions_to_declare.erase(_function->name());  // just in case
-  reset_new_symbol();
+  std::string id = fix_function_name(node->identifier());
 
+  auto oldFunction = _function;
+  auto oldFunctionName = _currentFunctionName;
+
+  _function = _symtab.find(id);
+
+  if (_function == nullptr) {
+    error(node->lineno(), "missing function symbol '" + id + "'");
+    return;
+  }
+
+  _currentFunctionName = _function->name();
   _currentBodyRetLabel = mklbl(++_lbl);
 
-  _offset = 8; // prepare for arguments (4: remember to account for return address)
+  auto rettype = _function->type();
 
-  auto rettype = cdk::functional_type::cast(_function->type())->output(0);
-  if (rettype->name() == cdk::TYPE_TAKUM3) {
-    _offset += 4; // hidden return pointer at ebp+8
+  _offset = 8;
+  if (rettype->name() == cdk::TYPE_BALANCED3 ||
+      rettype->name() == cdk::TYPE_TAKUM3) {
+    _offset += 4;
   }
+  
   _symtab.push(); // scope of args
 
   _context.push(Context::Args);
@@ -591,6 +604,9 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
 
   _symtab.pop(); // scope of arguments
 
+  _currentFunctionName = oldFunctionName;
+_function = oldFunction;
+
   if (node->identifier() == "p6") {
     // declare external functions
     for (std::string s : _functions_to_declare)
@@ -624,22 +640,12 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   if (!symbol->isFunction())
     throw std::string("symbol '" + id + "' is not a function.");
 
-  bool returns_takum =
-      node->is_typed(cdk::TYPE_TAKUM3);
-
+  bool returns_wide = node->is_typed(cdk::TYPE_BALANCED3) || node->is_typed(cdk::TYPE_TAKUM3);
   size_t args_size = 0;
 
-  // hidden return area for 128-bit values
-  if (returns_takum) {
-    _pf.INT(16);
-    _pf.ALLOC();
-    _pf.SP(); // pointer to return area
-    args_size += 4; // hidden pointer argument
-  }
-
+  // normal arguments first, right-to-left
   for (int ax = node->arguments()->size() - 1; ax >= 0; ax--) {
-    auto arg =
-        dynamic_cast<cdk::expression_node*>(node->arguments()->node(ax));
+    auto arg = dynamic_cast<cdk::expression_node*>(node->arguments()->node(ax));
 
     arg->accept(this, lvl + 2);
 
@@ -651,6 +657,16 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
     args_size += arg->type()->size();
   }
 
+  if (returns_wide) {
+    // hidden return pointer pushed LAST, so it becomes EBP+8
+    _pf.INT(node->type()->size()); // 8 for balanced3, 16 for takum3
+    _pf.ALLOC();
+    _pf.SP();
+    _pf.DUP32();
+
+    args_size += 4;
+  }
+
   _pf.CALL(id);
 
   if (args_size > 0)
@@ -658,25 +674,16 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
   if (node->is_typed(cdk::TYPE_VOID)) {
     // nothing
-
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.LDBALANCED3(); // load actual 8-byte result
+  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+    _pf.LDTAKUM3();  // load actual 16-byte result
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
              node->is_typed(cdk::TYPE_STRING) ||
              node->is_typed(cdk::TYPE_INT)) {
-
     _pf.LDFVAL32I();
-
-  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
-
-    _pf.LDFVAL64I();
-
-  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
-
-    // value already lives in caller-allocated return area
-    // leave it on stack
-
   } else {
-
-    throw std::string("forbidden type");
+    throw std::string("forbidden function return type");
   }
 }
 
@@ -709,21 +716,26 @@ void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  auto rettype = cdk::functional_type::cast(_function->type())->output(0);
+  auto rettype = _function->type();
+  auto rname = rettype->name();
 
-  if (rettype->name() == cdk::TYPE_TAKUM3) {
+  if (rname == cdk::TYPE_VOID) {
+    // nothing
+  } else if (rname == cdk::TYPE_BALANCED3 || rname == cdk::TYPE_TAKUM3) {
     node->expression()->accept(this, lvl + 2);
 
     _pf.LOCAL(8);
     _pf.LDINT();
-    _pf.STTAKUM3();
-  } else if (rettype->name() == cdk::TYPE_BALANCED3) {
-    node->expression()->accept(this, lvl + 2);
-    _pf.STFVAL64I();
-  } else if (rettype->name() == cdk::TYPE_POINTER ||
-             rettype->name() == cdk::TYPE_STRING ||
-             rettype->name() == cdk::TYPE_INT) {
 
+    if (rname == cdk::TYPE_BALANCED3)
+      _pf.STBALANCED3();
+    else
+      _pf.STTAKUM3();
+
+    _pf.LOCAL(8);
+    _pf.LDINT();
+    _pf.STFVAL32I();
+  } else {
     node->expression()->accept(this, lvl + 2);
     _pf.STFVAL32I();
   }
@@ -790,6 +802,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
   auto id = node->identifier();
   auto function = _functions.size() > 0 ? _functions.top() : nullptr;
 
+  // extern / forward
   if (node->qualifier() == tFORWARD || node->qualifier() == tEXTERN) {
     if (function == nullptr)
       _functions_to_declare.insert(id);
@@ -798,6 +811,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
     return;
   }
 
+  // symbol offset
   int offset = 0;
   int typesize = node->type()->size();
 
@@ -818,97 +832,108 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
     reset_new_symbol();
   }
 
+  // local variables
   if (_context.top() == Context::Body) {
-    if (node->initializer()) {
-      node->initializer()->accept(this, lvl);
+    if (!node->initializer())
+      return;
 
-      if (node->is_typed(cdk::TYPE_STRING) ||
-          node->is_typed(cdk::TYPE_POINTER) ||
-          node->is_typed(cdk::TYPE_FUNCTIONAL)) {
-        _pf.LOCAL(symbol->offset());
-        _pf.STINT();
+    node->initializer()->accept(this, lvl);
 
-      } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
-        if (node->initializer()->is_typed(cdk::TYPE_BALANCED3))
-          _pf.B2T();
+    if (node->is_typed(cdk::TYPE_TAKUM3)) {
+      if (node->initializer()->is_typed(cdk::TYPE_BALANCED3))
+        _pf.B2T();
 
-        _pf.LOCAL(symbol->offset());
-        _pf.STTAKUM3();
-
-      } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
-        _pf.LOCAL(symbol->offset());
-        _pf.STBALANCED3();
-
-      } else {
-        error(node->lineno(), ": cannot initialize '" + id + "'");
-        _errors = true;
-      }
+      _pf.LOCAL(symbol->offset());
+      _pf.STTAKUM3();
+    } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
+      _pf.LOCAL(symbol->offset());
+      _pf.STBALANCED3();
+    } else if (node->is_typed(cdk::TYPE_POINTER) ||
+               node->is_typed(cdk::TYPE_STRING) ||
+               node->is_typed(cdk::TYPE_FUNCTIONAL) ||
+               node->is_typed(cdk::TYPE_INT)) {
+      _pf.LOCAL(symbol->offset());
+      _pf.STINT();
+    } else {
+      error(node->lineno(), ": cannot initialize '" + id + "'");
+      _errors = true;
     }
 
-  } else if (function == nullptr) {
+    return;
+  }
+
+  // global variables
+  if (function == nullptr) {
     if (node->initializer() == nullptr) {
       _pf.BSS();
       _pf.ALIGN();
       _pf.LABEL(id);
       _pf.SALLOC(typesize);
+      return;
+    }
 
-    } else if (node->is_typed(cdk::TYPE_BALANCED3) ||
-               node->is_typed(cdk::TYPE_TAKUM3) ||
-               node->is_typed(cdk::TYPE_POINTER) ||
-               node->is_typed(cdk::TYPE_FUNCTIONAL) ||
-               node->is_typed(cdk::TYPE_STRING)) {
-      _pf.DATA();
-      _pf.ALIGN();
-      _pf.LABEL(id);
+    _pf.DATA();
+    _pf.ALIGN();
+    _pf.LABEL(id);
 
-      if (node->is_typed(cdk::TYPE_BALANCED3)) {
-        auto b3ini = dynamic_cast<cdk::balanced3_node*>(node->initializer());
-        if (b3ini) {
-          _pf.SBALANCED3(b3ini->value());
-        } else {
-          error(node->lineno(), ": non-literal initializer for global balanced3 '" + id + "'");
-          _errors = true;
-        }
-      } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
-        auto b3ini = dynamic_cast<cdk::balanced3_node*>(node->initializer());
-        auto t3ini = dynamic_cast<cdk::takum3_node*>(node->initializer());
-        if (b3ini) {
-          _pf.STAKUM3(cdk::takum3_type::value_type(b3ini->value()));
-        } else if (t3ini) {
-          _pf.STAKUM3(t3ini->value());
-        } else {
-          error(node->lineno(), ": non-literal initializer for global takum3 '" + id + "'");
-          _errors = true;
-        }
-      } else if (node->is_typed(cdk::TYPE_STRING)) {
-          auto strini = dynamic_cast<cdk::string_node*>(node->initializer());
+    // balanced3
+    if (node->is_typed(cdk::TYPE_BALANCED3)) {
+      auto b3ini = dynamic_cast<cdk::balanced3_node*>(node->initializer());
 
-          if (strini) {
-            int lbl = ++_lbl;
-
-            _pf.RODATA();
-            _pf.ALIGN();
-            _pf.LABEL(mklbl(lbl));
-            _pf.SSTRING(strini->value());
-
-            _pf.DATA();
-            _pf.SADDR(mklbl(lbl));  // store address in global variable x
-          } else {
-            error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
-            _errors = true;
-          }
-        }
-        else { error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
-          _errors = true;
-        }
+      if (b3ini) {
+        _pf.SBALANCED3(b3ini->value());
       } else {
-        node->initializer()->accept(this, lvl);
+        error(node->lineno(), ": non-literal initializer for global balanced3 '" + id + "'");
+        _errors = true;
       }
+
+    // takum3
+    } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+      auto b3ini =
+          dynamic_cast<cdk::balanced3_node*>(node->initializer());
+
+      auto t3ini =
+          dynamic_cast<cdk::takum3_node*>(node->initializer());
+
+      if (b3ini) {
+        _pf.STAKUM3(cdk::takum3_type::value_type(b3ini->value()));
+      } else if (t3ini) {
+        _pf.STAKUM3(t3ini->value());
+      } else {
+        error(node->lineno(), ": non-literal initializer for global takum3 '" + id + "'");
+        _errors = true;
+      }
+
+    // string
+    } else if (node->is_typed(cdk::TYPE_STRING)) {
+      auto strini = dynamic_cast<cdk::string_node*>(node->initializer());
+
+      if (strini) {
+        int lbl = ++_lbl;
+
+        _pf.RODATA();
+        _pf.ALIGN();
+        _pf.LABEL(mklbl(lbl));
+        _pf.SSTRING(strini->value());
+
+        _pf.DATA();
+        _pf.SADDR(mklbl(lbl));
+      } else {
+        error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
+        _errors = true;
+      }
+
+    // pointer/function
+    } else if (node->is_typed(cdk::TYPE_POINTER) || node->is_typed(cdk::TYPE_FUNCTIONAL)) {
+      node->initializer()->accept(this, lvl);
     } else {
-      error(node->lineno(), ": '" + id + "' has unexpected initializer");
+      error(node->lineno(), ": unsupported global initializer for '" + id + "'");
       _errors = true;
     }
+
+    return;
   }
+}
 
 //---------------------------------------------------------------------------
 
