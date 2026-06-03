@@ -266,44 +266,36 @@ void p6::postfix_writer::do_not_node(cdk::not_node * const node, int lvl) {
 void p6::postfix_writer::do_and_node(cdk::and_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  int lbl_false = ++_lbl;
   int lbl_end = ++_lbl;
 
   node->left()->accept(this, lvl);
+
   _pf.DUP64();
   _pf.B2I();
   _pf.INT(0);
-  _pf.JLE(mklbl(lbl_false)); // false or maybe => don't eval right
-  _pf.TRASH(8);
+  _pf.JLT(mklbl(lbl_end)); // false, skip right
 
   node->right()->accept(this, lvl);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_false));
-  // left value is still on stack as result
-
+  _pf.KAND();
+  
   _pf.LABEL(mklbl(lbl_end));
 }
 
 void p6::postfix_writer::do_or_node(cdk::or_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  int lbl_true_or_maybe = ++_lbl;
   int lbl_end = ++_lbl;
 
   node->left()->accept(this, lvl);
+
   _pf.DUP64();
   _pf.B2I();
   _pf.INT(0);
-  _pf.JGE(mklbl(lbl_true_or_maybe)); // true or maybe => don't eval right
-  _pf.TRASH(8);
+  _pf.JGT(mklbl(lbl_end)); // true, skip right
 
   node->right()->accept(this, lvl);
-  _pf.JMP(mklbl(lbl_end));
-
-  _pf.LABEL(mklbl(lbl_true_or_maybe));
-  // left value is still on stack as result
-
+  _pf.KOR();
+  
   _pf.LABEL(mklbl(lbl_end));
 }
 
