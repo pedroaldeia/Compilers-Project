@@ -675,25 +675,27 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3);
   size_t args_size = 0;
 
+  // Reserve hidden return buffer for takum3 return values
   if (returns_wide) {
     _pf.INT(node->type()->size());
     _pf.ALLOC();
-    _pf.SP();
+    _pf.SP(); // leave buffer address on stack
   }
 
-  // normal arguments first, right-to-left
-  for (int ax = node->arguments()->size() - 1; ax >= 0; ax--) {
+  // Push arguments right-to-left
+  for (int ax = node->arguments()->size() - 1; ax >= 0; --ax) {
     auto arg = dynamic_cast<cdk::expression_node*>(node->arguments()->node(ax));
 
     arg->accept(this, lvl + 2);
 
     if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3) && arg->is_typed(cdk::TYPE_BALANCED3)) {
       _pf.B2T();
-    } 
-    
+    }
+
     args_size += symbol->argument_type(ax)->size();
   }
 
+  // For takum3 returns, pass the hidden return-buffer pointer as an extra argument
   if (returns_wide) {
     _pf.SP();
     _pf.INT(args_size);
@@ -703,15 +705,26 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
   _pf.CALL(id);
 
-  _pf.TRASH(args_size);
+  // Remove explicit arguments
+  if (args_size > 0)
+    _pf.TRASH(args_size);
 
-  if (returns_wide) { // takum3
-    _pf.TRASH(4); // args + hidden ptr
-    _pf.LDTAKUM3(); // load from saved return-buffer ptr
+  if (returns_wide) {
+    // Remove hidden return-buffer pointer argument
+    _pf.TRASH(4);
+
+    // Load the returned takum3 value from the hidden buffer
+    _pf.LDTAKUM3();
+
+    // Compact stack: move returned value into the original hidden-buffer slot
+    _pf.SP();
+    _pf.INT(node->type()->size());
+    _pf.ADD();
+    _pf.STTAKUM3();
   } else if (node->is_typed(cdk::TYPE_VOID)) {
-    // nothing
+    // No return value
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
-    _pf.LDFVAL64I(); // load actual 8-byte result
+    _pf.LDFVAL64I();
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
              node->is_typed(cdk::TYPE_STRING) ||
              node->is_typed(cdk::TYPE_INT)) {
