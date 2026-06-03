@@ -703,14 +703,12 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
   _pf.CALL(id);
 
-  if (returns_wide) {
-    _pf.TRASH(args_size + 4); // args + hidden ptr
-    _pf.LDTAKUM3();           // load from saved return-buffer ptr
-  } else if (args_size > 0) {
-    _pf.TRASH(args_size);
-  }
+  _pf.TRASH(args_size);
 
-  if (node->is_typed(cdk::TYPE_VOID)) {
+  if (returns_wide) { // takum3
+    _pf.TRASH(4); // args + hidden ptr
+    _pf.LDTAKUM3(); // load from saved return-buffer ptr
+  } else if (node->is_typed(cdk::TYPE_VOID)) {
     // nothing
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.LDFVAL64I(); // load actual 8-byte result
