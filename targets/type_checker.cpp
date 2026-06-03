@@ -408,7 +408,11 @@ void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
     child->accept(this, lvl);
 
     if (child->is_typed(cdk::TYPE_UNSPEC)) {
-      throw std::string("unspecified type for argument " + std::to_string(i + 1) + " of print instruction");
+      try {
+        child->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
+      } catch(const std::string _) {
+        throw std::string("unspecified type for argument " + std::to_string(i + 1) + " of print instruction");
+      }
     }
 
     if (!child->is_typed(cdk::TYPE_BALANCED3) &&
@@ -423,11 +427,8 @@ void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_read_node(p6::read_node *const node, int lvl) {
-  try {
-    node->accept(this, lvl);
-  } catch (const std::string &id) {
-    throw "undeclared variable '" + id + "'";
-  }
+  ASSERT_UNSPEC;
+  node->type(cdk::primitive_type::create(0, cdk::TYPE_UNSPEC));
 }
 
 //---------------------------------------------------------------------------

@@ -33,6 +33,9 @@ namespace p6 {
     bool compareTypes(std::shared_ptr<cdk::basic_type> left, std::shared_ptr<cdk::basic_type> right, bool lax);
 
   public:
+    void set_function(std::shared_ptr<p6::symbol> function) { _function = function; }
+
+  public:
     // do not edit these lines
 #define __IN_VISITOR_HEADER__
 #include ".auto/visitor_decls.h"       // automatically generated

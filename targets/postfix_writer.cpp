@@ -735,7 +735,14 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 }
 
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
-  ASSERT_SAFE_EXPRESSIONS;
+  try {
+    p6::type_checker checker(_compiler, _symtab, this);
+    checker.set_function(_function);
+    node->accept(&checker, 0);
+  } catch (const std::string &problem) {
+    std::cerr << node->lineno() << ": " << problem << std::endl;
+    return;
+  }
 
   auto rettype = function_return_type(_function);
   auto rname = rettype->name();
