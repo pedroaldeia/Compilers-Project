@@ -500,6 +500,12 @@ void p6::type_checker::do_function_declaration_node(p6::function_declaration_nod
 
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true, true);
 
+  auto functype = cdk::functional_type::cast(function->type());
+  std::vector<std::shared_ptr<cdk::basic_type>> argtypes;
+  for (size_t ax = 0; ax < functype->input_length(); ax++)
+    argtypes.push_back(functype->input(ax));
+  function->set_argument_types(argtypes);
+
   std::shared_ptr<p6::symbol> previous = _symtab.find(function->name());
 
   if (previous) {
