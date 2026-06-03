@@ -832,7 +832,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
   ASSERT_SAFE_EXPRESSIONS;
 
   auto id = node->identifier();
-  auto function = _functions.size() > 0 ? _functions.top() : nullptr;
+  auto function = _function;
 
   // extern / forward
   if (node->qualifier() == tFORWARD || node->qualifier() == tEXTERN) {
