@@ -608,8 +608,8 @@ void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_nod
     return;
   }
 
-  // Avoid double-registration if this node was already visited.
-  auto existing = _symtab.find(id);
+  // Avoid double-registration if this node was already visited in the current scope.
+  auto existing = _symtab.find_local(id);
   if (existing != nullptr) {
     _parent->set_new_symbol(existing);
     return;
