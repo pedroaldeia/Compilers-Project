@@ -117,8 +117,12 @@ void p6::postfix_writer::do_add_node(cdk::add_node * const node, int lvl) {
 
   if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.TADD();
-  } else {
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.BADD();
+  } else if (node->is_typed(cdk::TYPE_POINTER)) {
+    _pf.ADD();
+  } else {
+    error(node->lineno(), "unsupported type for addition");
   }
 }
 
