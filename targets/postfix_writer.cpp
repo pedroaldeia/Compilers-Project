@@ -216,6 +216,13 @@ static void emit_cmp(cdk::binary_operation_node *const node,
   } else if (node->left()->is_typed(cdk::TYPE_TAKUM3)) {
     prefix = "takum3_";
     arg_size = 16;
+  } else if (node->left()->is_typed(cdk::TYPE_POINTER)) {
+    node->right()->accept(self, lvl + 2);
+    node->left()->accept(self, lvl + 2);
+    pf.SUB();
+    pf.I2B();
+    if (op == "ne") pf.KNOT();
+    return;
   } else {
     throw std::string("unsupported type in comparison");
   }
