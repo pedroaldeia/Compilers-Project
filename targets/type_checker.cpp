@@ -248,6 +248,8 @@ void p6::type_checker::processBinaryComparisonExpression(cdk::binary_operation_n
       node->left()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
       node->right()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
     } else if (node->right()->is_typed(cdk::TYPE_POINTER)) {
+      if (!acceptPointers)
+        throw std::string("wrong type in right argument of comparison binary expression");
       node->left()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
     } else if (node->right()->is_typed(cdk::TYPE_BALANCED3) || (acceptReal && node->right()->is_typed(cdk::TYPE_TAKUM3))) {
       node->left()->type(node->right()->type());
