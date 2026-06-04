@@ -482,12 +482,15 @@ void p6::postfix_writer::do_read_node(p6::read_node * const node, int lvl) {
   if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _externalFunctionsToDeclare.insert("balanced3_read");
     _pf.CALL("balanced3_read");
-    _pf.LDBALANCED3();
+    _pf.LDFVAL64I();  // balanced3 is returned in registers (eax:edx)
   } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _externalFunctionsToDeclare.insert("takum3_read");
-    _pf.CALL("takum3_read");
-    _pf.LDTAKUM3();
-  }
+    _pf.INT(16);
+    _pf.ALLOC();   // allocate 16-byte result buffer; SP now points to it
+    _pf.SP();      // push buffer address as the argument to takum3_read
+    _pf.CALL("takum3_read");  // writes takum3 into the buffer
+    _pf.TRASH(4);  // remove the pointer argument; 16-byte result is now at stack top
+  } 
 }
 
 //---------------------------------------------------------------------------
@@ -763,6 +766,8 @@ void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
     _pf.STFVAL64I();
   } else {
     node->expression()->accept(this, lvl + 2);
+    if (node->expression()->is_typed(cdk::TYPE_BALANCED3))
+      _pf.B2I();
     _pf.STFVAL32I();
   }
 

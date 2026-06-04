@@ -49,8 +49,10 @@ bool p6::type_checker::compareTypes(std::shared_ptr<cdk::basic_type> left,
       return false;
   } else if (lax && left->name() == cdk::TYPE_TAKUM3) {
     return right->name() == cdk::TYPE_TAKUM3 || right->name() == cdk::TYPE_BALANCED3;
+  } else if (lax && left->name() == cdk::TYPE_INT) {
+    return right->name() == cdk::TYPE_INT || right->name() == cdk::TYPE_BALANCED3;
   } else {
-    return left == right;
+    return left->name() == right->name();
   }
 }
 
@@ -337,8 +339,10 @@ void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int 
     }
   }
 
-  if (node->lvalue()->type() != node->rvalue()->type())
-    throw std::string("wrong types in assignment");
+  if (node->lvalue()->type() != node->rvalue()->type()){
+    if (!(node->lvalue()->is_typed(cdk::TYPE_TAKUM3) && node->rvalue()->is_typed(cdk::TYPE_BALANCED3)))
+      throw std::string("wrong types in assignment");
+  }
 
   node->type(node->lvalue()->type());
 }
