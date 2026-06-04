@@ -1,5 +1,5 @@
 %option c++ prefix="p6_scanner_" outfile="p6_scanner.cpp"
-%option stack noyywrap yylineno 8bit debug
+%option stack noyywrap yylineno 8bit
 %{ 
 // make relevant includes before including the parser's tab file
 #include <string>
@@ -19,7 +19,6 @@ static std::ostringstream strlit;
 %x X_STRING X_COMMENT X_SPECIAL X_ZERO
 
 %%
- yydebug=1; set_debug(1);
 
   /* ====================================================================== */
   /* ====[                          COMMENTS                          ]==== */
