@@ -1029,7 +1029,12 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
 
     // pointer/function
     } else if (node->is_typed(cdk::TYPE_POINTER) || node->is_typed(cdk::TYPE_FUNCTIONAL)) {
-      node->initializer()->accept(this, lvl);
+      if (dynamic_cast<p6::null_node*>(node->initializer())) {
+        _pf.SINT(0);
+      } else {
+        error(node->lineno(), ": non-literal initializer for global pointer/function '" + id + "'");
+        _errors = true;
+      }
     } else {
       error(node->lineno(), ": unsupported global initializer for '" + id + "'");
       _errors = true;
