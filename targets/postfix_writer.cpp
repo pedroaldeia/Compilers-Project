@@ -588,6 +588,9 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   // remember symbol so that args and body know
   std::string id = fix_function_name(node->identifier());
 
+  // if forward-declared, remove from extern declarations now that it's defined
+  _functions_to_declare.erase(id);
+
   auto oldFunction = _function;
   auto oldFunctionName = _currentFunctionName;
 
@@ -682,10 +685,11 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   if (!symbol->isFunction())
     error(node->lineno(), "symbol '" + id + "' is not a function.");
 
-  bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3);
+  // extern functions use C calling convention: no hidden buffer for real returns
+  bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3) && symbol->qualifier() != tEXTERN;
   size_t args_size = 0;
 
-  // Reserve hidden return buffer for takum3 return values
+  // Reserve hidden return buffer for native takum3 return values
   if (returns_wide) {
     _pf.INT(node->type()->size());
     _pf.ALLOC();
@@ -702,10 +706,23 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
       _pf.B2T();
     }
 
-    args_size += symbol->argument_type(ax)->size();
+    // compatibility with C language arguments
+    if (symbol->qualifier() == tEXTERN) {
+      if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3)) {
+        _pf.T2D();
+        args_size += 8; // C double
+      } else if (symbol->argument_is_typed(ax, cdk::TYPE_BALANCED3)) {
+        _pf.B2I();
+        args_size += 4; // C int
+      } else {
+        args_size += symbol->argument_type(ax)->size();
+      }
+    } else {
+      args_size += symbol->argument_type(ax)->size();
+    }
   }
 
-  // For takum3 returns, pass the hidden return-buffer pointer as an extra argument
+  // For native takum3 returns, pass the hidden return-buffer pointer as an extra argument
   if (returns_wide) {
     _pf.SP();
     _pf.INT(args_size);
@@ -733,6 +750,15 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
     _pf.STTAKUM3();
   } else if (node->is_typed(cdk::TYPE_VOID)) {
     // No return value
+  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+    // extern real: convert to takum3
+    // in this case there is no need to pre-allocate space in the stack
+    _pf.LDFVAL64F();
+    _pf.D2T();
+  } else if (node->is_typed(cdk::TYPE_BALANCED3) && symbol->qualifier() == tEXTERN) {
+    // extern int: convert to balanced3
+    _pf.LDFVAL32I();
+    _pf.I2B();
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.LDFVAL64I();
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
