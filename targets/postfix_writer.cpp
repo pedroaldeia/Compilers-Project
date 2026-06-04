@@ -151,8 +151,14 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
 
   if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.TSUB();
-  } else {
+  } else if (node->left()->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_POINTER)) {
+    _pf.SUB(); // binary subtract of 32-bit addresses
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.BSUB();
+  } else if (node->is_typed(cdk::TYPE_POINTER)) {
+    _pf.SUB();
+  } else {
+    error(node->lineno(), "unsupported type for subtraction");
   }
 
   if (node->left()->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_POINTER)) {
@@ -160,6 +166,7 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
     auto lref = cdk::reference_type::cast(node->left()->type());
     _pf.INT(std::max(static_cast<size_t>(1), lref->referenced()->size()));
     _pf.DIV();
+    _pf.I2B(); // convert binary element count to balanced3
   }                               
 }
 
