@@ -54,7 +54,7 @@ static std::ostringstream strlit;
                       }
 0[1-9]+               yyerror("Invalid base 9 number.");
 
-0t[-0+]*              {
+0t[-0+]+              {
                         long long v = 0;
 
                         for (int i = 2; yytext[i] != '\0'; i++) {
