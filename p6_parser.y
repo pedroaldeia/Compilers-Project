@@ -78,7 +78,7 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
-%type <type> data_type
+%type <type> data_type ret_type
 %type <expression> opt_initializer
 %type <sequence> vardecs argdecs exprs opt_exprs opt_vardecs
 %type <node> argdec return
@@ -149,13 +149,11 @@ opt_vardecs
           | /* empty */               { $$ = EMPTY; }
           ;
              
-data_type    
+data_type
           : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);   }
           | tTYPE_INT                 { $$ = cdk::primitive_type::create(8, cdk::TYPE_BALANCED3);}
           | tTYPE_REAL                { $$ = cdk::primitive_type::create(16, cdk::TYPE_TAKUM3);  }
-          | tTYPE_VOID                { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID);     }
-          | '[' data_type ']'         {
-               // de-reference void
+          | '[' ret_type ']'          {
                if ($2->name() == cdk::TYPE_VOID ||
                    ($2->name() == cdk::TYPE_POINTER &&
                     cdk::reference_type::cast($2)->referenced()->name() == cdk::TYPE_VOID)) {
@@ -171,10 +169,12 @@ opt_initializer
           | '=' '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $3); }
           ;
 
-func_type : data_type '<' '>'         { $$ = cdk::functional_type::create($1); }
-          | data_type '<' data_types '>' { 
-               $$ = cdk::functional_type::create(*$3, $1); delete $3; 
-          }
+ret_type  : data_type               { $$ = $1; }
+          | tTYPE_VOID              { $$ = cdk::primitive_type::create(0, cdk::TYPE_VOID); }
+          ;
+
+func_type : ret_type '<' '>'               { $$ = cdk::functional_type::create($1); }
+          | ret_type '<' data_types '>'    { $$ = cdk::functional_type::create(*$3, $1); delete $3; }
           ;
 
 data_types  
@@ -191,11 +191,11 @@ fundecl   :          func_type  tID ';' { $$ = new p6::function_declaration_node
           | tEXTERN  tTYPE_AUTO tID ';' { $$ = new p6::function_declaration_node(LINE, tPUBLIC,  *$3, nullptr); }
           ;
 
-fundef    :         tID '(' argdecs ')' tARROW data_type  block { 
-               $$ = new p6::function_definition_node(LINE, tPRIVATE, $6, *$1, $3, $7); 
+fundef    :         tID '(' argdecs ')' tARROW ret_type  block {
+               $$ = new p6::function_definition_node(LINE, tPRIVATE, $6, *$1, $3, $7);
           }
-          | tPUBLIC tID '(' argdecs ')' tARROW data_type  block { 
-               $$ = new p6::function_definition_node(LINE, tPUBLIC, $7, *$2, $4, $8); 
+          | tPUBLIC tID '(' argdecs ')' tARROW ret_type  block {
+               $$ = new p6::function_definition_node(LINE, tPUBLIC, $7, *$2, $4, $8);
           }
           |         tID '(' argdecs ')' tARROW tTYPE_AUTO block { 
                $$ = new p6::function_definition_node(LINE, tPRIVATE, nullptr, *$1, $3, $7); 
