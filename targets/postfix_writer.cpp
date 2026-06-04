@@ -325,6 +325,10 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
 
   node->rvalue()->accept(this, lvl);
 
+  if (node->is_typed(cdk::TYPE_TAKUM3) && node->rvalue()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2T();
+  }
+
   if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.DUP128();
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
@@ -433,6 +437,8 @@ void p6::postfix_writer::do_evaluation_node(p6::evaluation_node * const node, in
   } else if (node->argument()->is_typed(cdk::TYPE_INT)) {
     _pf.TRASH(4); // delete the evaluated integer value
   } else if (node->argument()->is_typed(cdk::TYPE_STRING)) {
+    _pf.TRASH(4); // delete the evaluated value's address
+  } else if (node->argument()->is_typed(cdk::TYPE_POINTER)) {
     _pf.TRASH(4); // delete the evaluated value's address
   } else {
     error(node->lineno(), "unsupported type for evaluation");
