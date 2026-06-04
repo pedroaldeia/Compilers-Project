@@ -227,7 +227,7 @@ instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1)
           | exprs tPRINT                { $$ = new p6::print_node(LINE, $1, false); }
           | exprs tPRINTLN              { $$ = new p6::print_node(LINE, $1, true); }    
           /* CYCLES */
-          | tWHILE '(' expr ')' block   { $$ = new p6::while_node(LINE, $3, $5); }
+          | tWHILE '(' expr ')' instr   { $$ = new p6::while_node(LINE, $3, $5); }
           | tNEXT ';'                   { $$ = new p6::next_node(LINE); }
           | tNEXT tBALANCED ';'         { $$ = new p6::next_node(LINE, $2->to_int()); }
           | tSTOP ';'                   { $$ = new p6::stop_node(LINE);  }
