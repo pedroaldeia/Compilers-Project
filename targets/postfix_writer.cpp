@@ -190,22 +190,34 @@ void p6::postfix_writer::do_div_node(cdk::div_node * const node, int lvl) {
 
 void p6::postfix_writer::do_mod_node(cdk::mod_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-  node->left()->accept(this, lvl);
+
   node->right()->accept(this, lvl);
+  _pf.DUP64(); // save right value for later
+  node->left()->accept(this, lvl);
+  _pf.SWAP64();
+  _pf.BMOD(); 
 
-  _pf.BMOD();
+  int elseblock = ++_lbl;
+  int ifend = ++_lbl;
 
-  // balanced3_div rounds to nearest, but % must truncate toward zero.
-  int lbl = ++_lbl;
   _pf.DUP64();
   _pf.B2I();
   _pf.INT(0);
-  // if mod result less than 0 add right val again
-  _pf.JGE(mklbl(lbl));
-  node->right()->accept(this, lvl);
+  _pf.JGE(mklbl(elseblock));
+
+  // add right value if result is less than 0
+  _pf.SWAP64();
   _pf.BADD();
-  _pf.LABEL(mklbl(lbl));
+  _pf.JMP(mklbl(ifend));
+
+  // trash right value if it is not
+  _pf.LABEL(mklbl(elseblock));
+  _pf.SWAP64();
+  _pf.TRASH(8);
+
+  _pf.LABEL(mklbl(ifend));
 }
+
 
 // Helper: emit a comparison via an RTS call.  All families return balanced3_t
 // by value (eax:edx).  balanced3_XX takes two 8-byte args;
