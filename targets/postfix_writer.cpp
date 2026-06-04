@@ -679,9 +679,10 @@ void p6::postfix_writer::do_function_declaration_node(p6::function_declaration_n
     return;
   }
 
-  if (!new_symbol()) return;
-
   auto function = new_symbol();
+  
+  if (!function) return;
+
   _functions_to_declare.insert(function->name());
   reset_new_symbol();
 }
