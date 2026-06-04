@@ -525,6 +525,7 @@ void p6::postfix_writer::do_stop_node(p6::stop_node *const node, int lvl) {
   if (_forEnd.size() >= node->level()) {
     size_t ix = _forEnd.size() - node->level();
     _pf.JMP(mklbl(_forEnd[ix]));
+    _visitedFinalInstruction = true;
   } else {
     error(node->lineno(), "'stop' outside 'while'");
   }
@@ -536,6 +537,7 @@ void p6::postfix_writer::do_next_node(p6::next_node *const node, int lvl) {
   if (_forIni.size() >= node->level()) {
     size_t ix = _forIni.size() - node->level();
     _pf.JMP(mklbl(_forIni[ix]));
+    _visitedFinalInstruction = true;
   } else {
     error(node->lineno(), "'next' outside 'while'");
   }
