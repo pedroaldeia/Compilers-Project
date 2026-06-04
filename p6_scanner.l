@@ -74,7 +74,7 @@ static std::ostringstream strlit;
                         yylval.b = new cdk::balanced3_type::value_type(bv);
                         return tBALANCED;
                       }
-0t[1-9]               yyerror("Invalid base 3 number.");
+0t[1-9]+               yyerror("Invalid base 3 number.");
 
 0|[1-9][0-9]*         {
                         long long v = std::stoll(yytext, NULL, 10);
@@ -88,7 +88,7 @@ static std::ostringstream strlit;
   /* ====[                           Reais                            ]==== */
   /* ====================================================================== */
 
-(0?\.[0-9]+|[1-9][0-9]*\.[0-9]*)([Ee]([-+])?[0-9]+)?|[1-9][0-9]*([Ee]([-+])?[0-9]+) {
+(0?\.[0-9]+|[1-9][0-9]*\.[0-9]*|0\.)([Ee]([-+])?[0-9]+)?|[1-9][0-9]*([Ee]([-+])?[0-9]+) {
                          yylval.t = new cdk::takum3_type::value_type(yytext);
                          return tTAKUM;
                        }
