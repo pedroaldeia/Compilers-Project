@@ -325,6 +325,10 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
 
   node->rvalue()->accept(this, lvl);
 
+  if (node->is_typed(cdk::TYPE_TAKUM3) && node->rvalue()->is_typed(cdk::TYPE_BALANCED3)) {
+    _pf.B2T();
+  }
+
   if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.DUP128();
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
