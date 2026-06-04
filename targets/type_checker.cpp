@@ -49,8 +49,6 @@ bool p6::type_checker::compareTypes(std::shared_ptr<cdk::basic_type> left,
       return false;
   } else if (lax && left->name() == cdk::TYPE_TAKUM3) {
     return right->name() == cdk::TYPE_TAKUM3 || right->name() == cdk::TYPE_BALANCED3;
-  } else if (lax && left->name() == cdk::TYPE_INT) {
-    return right->name() == cdk::TYPE_INT || right->name() == cdk::TYPE_BALANCED3;
   } else {
     return left->name() == right->name();
   }
@@ -95,8 +93,7 @@ void p6::type_checker::do_takum3_node(cdk::takum3_node *const node, int lvl) {
 //---------------------------------------------------------------------------
 
 void p6::type_checker::do_integer_node(cdk::integer_node *const node, int lvl) {
-  ASSERT_UNSPEC;
-  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  // EMPTY
 }
 
 void p6::type_checker::do_string_node(cdk::string_node *const node, int lvl) {
@@ -421,8 +418,7 @@ void p6::type_checker::do_print_node(p6::print_node *const node, int lvl) {
 
     if (!child->is_typed(cdk::TYPE_BALANCED3) &&
         !child->is_typed(cdk::TYPE_TAKUM3) &&
-        !child->is_typed(cdk::TYPE_STRING) &&
-        !child->is_typed(cdk::TYPE_INT)) {
+        !child->is_typed(cdk::TYPE_STRING)) {
       throw std::string("wrong type for argument " + std::to_string(i + 1) + " of print instruction");
     }
   }
@@ -599,12 +595,10 @@ void p6::type_checker::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
     throw std::string("unspecified type in sizeof expression");
   }
 
-  node->type(cdk::primitive_type::create(4, cdk::TYPE_INT));
+  node->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
 }
 
 void p6::type_checker::do_variable_declaration_node(p6::variable_declaration_node *const node, int lvl) {
-  // TODO: CHECK THIS
-
   auto id = node->identifier();
 
   if (node->qualifier() == tFORWARD) {
@@ -660,8 +654,7 @@ void p6::type_checker::do_index_node(p6::index_node *const node, int lvl) {
 
   if (node->index()->is_typed(cdk::TYPE_UNSPEC)) {
     node->index()->type(cdk::primitive_type::create(8, cdk::TYPE_BALANCED3));
-  } else if (!node->index()->is_typed(cdk::TYPE_BALANCED3) &&
-             !node->index()->is_typed(cdk::TYPE_INT)) {
+  } else if (!node->index()->is_typed(cdk::TYPE_BALANCED3)) {
     throw std::string("integer expression expected in left-value index.");
   }
 

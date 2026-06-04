@@ -50,7 +50,7 @@ void p6::postfix_writer::do_sequence_node(cdk::sequence_node * const node, int l
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_integer_node(cdk::integer_node * const node, int lvl) {
-  _pf.INT(node->value()); // push an integer
+  // EMPTY
 }
 
 void p6::postfix_writer::do_string_node(cdk::string_node * const node, int lvl) {
@@ -169,7 +169,7 @@ void p6::postfix_writer::do_mul_node(cdk::mul_node * const node, int lvl) {
   node->right()->accept(this, lvl);
   if (node->is_typed(cdk::TYPE_BALANCED3))   _pf.BMUL();
   else if (node->is_typed(cdk::TYPE_TAKUM3)) _pf.TMUL();
-  // else                                      
+  else error(node->lineno(), "unsupported type in multiplication");                                
 }
 
 void p6::postfix_writer::do_div_node(cdk::div_node * const node, int lvl) {
@@ -178,7 +178,7 @@ void p6::postfix_writer::do_div_node(cdk::div_node * const node, int lvl) {
   node->right()->accept(this, lvl);
   if (node->is_typed(cdk::TYPE_BALANCED3))   _pf.BDIV();
   else if (node->is_typed(cdk::TYPE_TAKUM3)) _pf.TDIV();
-  // else                                    
+  else error(node->lineno(), "unsupported type in division");                              
 }
 
 void p6::postfix_writer::do_mod_node(cdk::mod_node * const node, int lvl) {
@@ -314,7 +314,7 @@ void p6::postfix_writer::do_rvalue_node(cdk::rvalue_node * const node, int lvl) 
     _pf.LDBALANCED3();
   else if (node->is_typed(cdk::TYPE_TAKUM3))
     _pf.LDTAKUM3();
-  else if (node->is_typed(cdk::TYPE_STRING) || node->is_typed(cdk::TYPE_POINTER) || node->is_typed(cdk::TYPE_INT))
+  else if (node->is_typed(cdk::TYPE_STRING) || node->is_typed(cdk::TYPE_POINTER))
     _pf.LDINT();
   else
     error(node->lineno(), "unsupported rvalue type");
@@ -344,8 +344,7 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.STBALANCED3();
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
-             node->is_typed(cdk::TYPE_STRING) ||
-             node->is_typed(cdk::TYPE_INT)) {
+             node->is_typed(cdk::TYPE_STRING)) {
     _pf.STINT();
   } else {
     error(node->lineno(), "unsupported assignment type");
@@ -356,11 +355,6 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
 
 void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-
-  // Note that Simple doesn't have functions. Thus, it doesn't need
-  // a function node. However, it must start in the main function.
-  // The ProgramNode (representing the whole program) doubles as a
-  // main function node.
 
   // TODO CHECK THIS
   auto oldFunction = _function;
@@ -420,26 +414,21 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   _pf.EXTERN("takum3_gt");
   _pf.EXTERN("takum3_eq");
   _pf.EXTERN("takum3_ne");
-
-  // TODO: takum and balanced
-  // _pf.EXTERN("");
 }
 
 //---------------------------------------------------------------------------
 
 void p6::postfix_writer::do_evaluation_node(p6::evaluation_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-  node->argument()->accept(this, lvl); // determine the value
+  node->argument()->accept(this, lvl);
   if (node->argument()->is_typed(cdk::TYPE_BALANCED3)) {
-    _pf.TRASH(8); // delete the evaluated balanced3 value
+    _pf.TRASH(8);
   } else if (node->argument()->is_typed(cdk::TYPE_TAKUM3)) {
-    _pf.TRASH(16); // delete the evaluated 16-byte logarithmic real value
-  } else if (node->argument()->is_typed(cdk::TYPE_INT)) {
-    _pf.TRASH(4); // delete the evaluated integer value
+    _pf.TRASH(16);
   } else if (node->argument()->is_typed(cdk::TYPE_STRING)) {
-    _pf.TRASH(4); // delete the evaluated value's address
+    _pf.TRASH(4);
   } else if (node->argument()->is_typed(cdk::TYPE_POINTER)) {
-    _pf.TRASH(4); // delete the evaluated value's address
+    _pf.TRASH(4);
   } else {
     error(node->lineno(), "unsupported type for evaluation");
   }
@@ -464,10 +453,6 @@ void p6::postfix_writer::do_print_node(p6::print_node * const node, int lvl) {
     } else if (expr->is_typed(cdk::TYPE_STRING)) {
       _externalFunctionsToDeclare.insert("prints");
       _pf.CALL("prints");
-      _pf.TRASH(4);
-    } else if (expr->is_typed(cdk::TYPE_INT)) {
-      _externalFunctionsToDeclare.insert("printi");
-      _pf.CALL("printi");
       _pf.TRASH(4);
     } else {
       error(node->lineno(), "unsupported type for print");
@@ -679,9 +664,9 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 
   auto symbol = _symtab.find(id);
   if (symbol == nullptr)
-    throw std::string("symbol '" + id + "' is undeclared.");
+    error(node->lineno(), "symbol '" + id + "' is undeclared.");
   if (!symbol->isFunction())
-    throw std::string("symbol '" + id + "' is not a function.");
+    error(node->lineno(), "symbol '" + id + "' is not a function.");
 
   bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3);
   size_t args_size = 0;
@@ -737,11 +722,10 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.LDFVAL64I();
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
-             node->is_typed(cdk::TYPE_STRING) ||
-             node->is_typed(cdk::TYPE_INT)) {
+             node->is_typed(cdk::TYPE_STRING)) {
     _pf.LDFVAL32I();
   } else {
-    throw std::string("forbidden function return type");
+    error(node->lineno(), "forbidden function return type");
   }
 }
 
@@ -839,7 +823,10 @@ void p6::postfix_writer::do_stack_alloc_node(p6::stack_alloc_node *const node, i
 void p6::postfix_writer::do_sizeof_node(p6::sizeof_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  _pf.INT(node->expression()->type()->size());
+  auto size = static_cast<long long>(node->expression()->type()->size());
+
+  cdk::balanced3_type::value_type value(size);
+  _pf.BALANCED3(value);
 }
 
 void p6::postfix_writer::do_variable_node(cdk::variable_node * const node, int lvl) {
@@ -915,8 +902,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
       _pf.STBALANCED3();
     } else if (node->is_typed(cdk::TYPE_POINTER) ||
                node->is_typed(cdk::TYPE_STRING) ||
-               node->is_typed(cdk::TYPE_FUNCTIONAL) ||
-               node->is_typed(cdk::TYPE_INT)) {
+               node->is_typed(cdk::TYPE_FUNCTIONAL)) {
       _pf.LOCAL(symbol->offset());
       _pf.STINT();
     } else {
