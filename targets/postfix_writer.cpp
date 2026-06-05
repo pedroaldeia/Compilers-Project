@@ -151,8 +151,14 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
 
   if (node->is_typed(cdk::TYPE_TAKUM3)) {
     _pf.TSUB();
-  } else {
+  } else if (node->left()->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_POINTER)) {
+    _pf.SUB(); // binary subtract of 32-bit addresses
+  } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.BSUB();
+  } else if (node->is_typed(cdk::TYPE_POINTER)) {
+    _pf.SUB();
+  } else {
+    error(node->lineno(), "unsupported type for subtraction");
   }
 
   if (node->left()->is_typed(cdk::TYPE_POINTER) && node->right()->is_typed(cdk::TYPE_POINTER)) {
@@ -160,6 +166,7 @@ void p6::postfix_writer::do_sub_node(cdk::sub_node * const node, int lvl) {
     auto lref = cdk::reference_type::cast(node->left()->type());
     _pf.INT(std::max(static_cast<size_t>(1), lref->referenced()->size()));
     _pf.DIV();
+    _pf.I2B(); // convert binary element count to balanced3
   }                               
 }
 
@@ -183,22 +190,34 @@ void p6::postfix_writer::do_div_node(cdk::div_node * const node, int lvl) {
 
 void p6::postfix_writer::do_mod_node(cdk::mod_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
-  node->left()->accept(this, lvl);
+
   node->right()->accept(this, lvl);
+  _pf.DUP64(); // save right value for later
+  node->left()->accept(this, lvl);
+  _pf.SWAP64();
+  _pf.BMOD(); 
 
-  _pf.BMOD();
+  int elseblock = ++_lbl;
+  int ifend = ++_lbl;
 
-  // balanced3_div rounds to nearest, but % must truncate toward zero.
-  int lbl = ++_lbl;
   _pf.DUP64();
   _pf.B2I();
   _pf.INT(0);
-  // if mod result less than 0 add right val again
-  _pf.JGE(mklbl(lbl));
-  node->right()->accept(this, lvl);
+  _pf.JGE(mklbl(elseblock));
+
+  // add right value if result is less than 0
+  _pf.SWAP64();
   _pf.BADD();
-  _pf.LABEL(mklbl(lbl));
+  _pf.JMP(mklbl(ifend));
+
+  // trash right value if it is not
+  _pf.LABEL(mklbl(elseblock));
+  _pf.SWAP64();
+  _pf.TRASH(8);
+
+  _pf.LABEL(mklbl(ifend));
 }
+
 
 // Helper: emit a comparison via an RTS call.  All families return balanced3_t
 // by value (eax:edx).  balanced3_XX takes two 8-byte args;
@@ -589,6 +608,9 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   // remember symbol so that args and body know
   std::string id = fix_function_name(node->identifier());
 
+  // if forward-declared, remove from extern declarations now that it's defined
+  _functions_to_declare.erase(id);
+
   auto oldFunction = _function;
   auto oldFunctionName = _currentFunctionName;
 
@@ -676,9 +698,10 @@ void p6::postfix_writer::do_function_declaration_node(p6::function_declaration_n
     return;
   }
 
-  if (!new_symbol()) return;
-
   auto function = new_symbol();
+  
+  if (!function) return;
+
   _functions_to_declare.insert(function->name());
   reset_new_symbol();
 }
@@ -694,10 +717,11 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
   if (!symbol->isFunction())
     error(node->lineno(), "symbol '" + id + "' is not a function.");
 
-  bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3);
+  // extern functions use C calling convention: no hidden buffer for real returns
+  bool returns_wide = node->is_typed(cdk::TYPE_TAKUM3) && symbol->qualifier() != tEXTERN;
   size_t args_size = 0;
 
-  // Reserve hidden return buffer for takum3 return values
+  // Reserve hidden return buffer for native takum3 return values
   if (returns_wide) {
     _pf.INT(node->type()->size());
     _pf.ALLOC();
@@ -714,10 +738,23 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
       _pf.B2T();
     }
 
-    args_size += symbol->argument_type(ax)->size();
+    // compatibility with C language arguments
+    if (symbol->qualifier() == tEXTERN) {
+      if (symbol->argument_is_typed(ax, cdk::TYPE_TAKUM3)) {
+        _pf.T2D();
+        args_size += 8; // C double
+      } else if (symbol->argument_is_typed(ax, cdk::TYPE_BALANCED3)) {
+        _pf.B2I();
+        args_size += 4; // C int
+      } else {
+        args_size += symbol->argument_type(ax)->size();
+      }
+    } else {
+      args_size += symbol->argument_type(ax)->size();
+    }
   }
 
-  // For takum3 returns, pass the hidden return-buffer pointer as an extra argument
+  // For native takum3 returns, pass the hidden return-buffer pointer as an extra argument
   if (returns_wide) {
     _pf.SP();
     _pf.INT(args_size);
@@ -745,6 +782,15 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
     _pf.STTAKUM3();
   } else if (node->is_typed(cdk::TYPE_VOID)) {
     // No return value
+  } else if (node->is_typed(cdk::TYPE_TAKUM3)) {
+    // extern real: convert to takum3
+    // in this case there is no need to pre-allocate space in the stack
+    _pf.LDFVAL64F();
+    _pf.D2T();
+  } else if (node->is_typed(cdk::TYPE_BALANCED3) && symbol->qualifier() == tEXTERN) {
+    // extern int: convert to balanced3
+    _pf.LDFVAL32I();
+    _pf.I2B();
   } else if (node->is_typed(cdk::TYPE_BALANCED3)) {
     _pf.LDFVAL64I();
   } else if (node->is_typed(cdk::TYPE_POINTER) ||
@@ -990,7 +1036,12 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
 
     // pointer/function
     } else if (node->is_typed(cdk::TYPE_POINTER) || node->is_typed(cdk::TYPE_FUNCTIONAL)) {
-      node->initializer()->accept(this, lvl);
+      if (dynamic_cast<p6::null_node*>(node->initializer())) {
+        _pf.SINT(0);
+      } else {
+        error(node->lineno(), ": non-literal initializer for global pointer/function '" + id + "'");
+        _errors = true;
+      }
     } else {
       error(node->lineno(), ": unsupported global initializer for '" + id + "'");
     }
