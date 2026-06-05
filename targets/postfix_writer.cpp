@@ -570,7 +570,6 @@ void p6::postfix_writer::do_if_node(p6::if_node * const node, int lvl) {
   
   int lbl1;
   node->condition()->accept(this, lvl);
-  // Kleene: skip the then-branch when condition is not true (false or maybe, i.e., ≤ 0)
   _pf.B2I();
   _pf.INT(0);
   _pf.JLE(mklbl(lbl1 = ++_lbl));
@@ -585,7 +584,6 @@ void p6::postfix_writer::do_if_else_node(p6::if_else_node * const node, int lvl)
 
   int lbl1, lbl2;
   node->condition()->accept(this, lvl);
-  // Kleene: jump to else when condition is not true (false or maybe, i.e., ≤ 0)
   _pf.B2I();
   _pf.INT(0);
   _pf.JLE(mklbl(lbl1 = ++_lbl));
@@ -820,7 +818,7 @@ void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
     checker.set_function(_function);
     node->accept(&checker, 0);
   } catch (const std::string &problem) {
-    std::cerr << node->lineno() << ": " << problem << std::endl;
+    error(node->lineno(), ": " + problem);
     return;
   }
 

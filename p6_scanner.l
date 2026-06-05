@@ -55,6 +55,7 @@ static std::ostringstream strlit;
 0[1-9]+               yyerror("Invalid base 9 number.");
 
 0t[-0+]+              {
+                        if (yyleng - 1 >= 40) yyerror("Integer overflow.");
                         long long v = 0;
 
                         for (int i = 2; yytext[i] != '\0'; i++) {
@@ -68,13 +69,11 @@ static std::ostringstream strlit;
                             v += 1;
                         }
 
-                        cdk::balanced3_type::value_type bv = (cdk::balanced3_type::value_type)v;
-                        if (bv.to_int64() != v) yyerror("Integer overflow.");
-
-                        yylval.b = new cdk::balanced3_type::value_type(bv);
+                        yylval.b = new cdk::balanced3_type::value_type(v);
                         return tBALANCED;
                       }
-0t[1-9]+               yyerror("Invalid base 3 number.");
+
+0t[1-9]               yyerror("Invalid base 3 number.");
 
 0|[1-9][0-9]*         {
                         long long v = std::stoll(yytext, NULL, 10);
