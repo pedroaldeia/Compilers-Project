@@ -11,7 +11,6 @@ namespace p6 {
     cdk::symbol_table<p6::symbol> &_symtab;
     std::shared_ptr<p6::symbol> _function;
     basic_ast_visitor *_parent;
-    std::shared_ptr<cdk::basic_type> _inBlockReturnType = nullptr;
 
   public:
     type_checker(std::shared_ptr<cdk::compiler> compiler, cdk::symbol_table<p6::symbol> &symtab, basic_ast_visitor *parent) :

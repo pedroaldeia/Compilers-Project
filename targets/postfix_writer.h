@@ -14,28 +14,20 @@ namespace p6 {
   //!
   //! Traverse syntax tree and generate the corresponding assembly code.
   //!
-  class postfix_writer: public basic_ast_visitor {
-    enum class Context { Args, Body, Global };
-    std::stack<Context> _context;
-    
+  class postfix_writer: public basic_ast_visitor {    
     cdk::symbol_table<p6::symbol> &_symtab;
 
     std::set<std::string> _functions_to_declare;
 
     // semantic analysis
-    bool _errors, _inFunction, _inFunctionName, _inFunctionArgs, _inFunctionBody;
-    bool _inForInit;
-    bool _returnSeen; // when building a function
-    std::vector<int> _forIni, _forStep, _forEnd; // for break/repeat
-    std::stack<bool> _globals; // for deciding whether a variable is global or not
+    bool _inFunction, _inFunctionName, _inFunctionArgs, _inFunctionBody;
+    std::vector<int> _cycleInit, _cycleEnd; // for break/repeat
     std::shared_ptr<p6::symbol> _function; // for keeping track of the current function and its arguments
     int _offset; // current framepointer offset (0 means no vars defined)
-    cdk::typename_type _lvalueType;
 
     // remember function name for resolving '@'
     std::string _currentFunctionName;
     std::string _currentBodyRetLabel; // where to jump when a return occurs of an exclusive section ends
-    std::stack<std::shared_ptr<p6::symbol>> _functions; // for keeping track of the current function and its arguments
 
     bool _forceOutsideFunction = false; // whether to force future declarations to be global
     std::stack<std::string> _functionLabels; // (history of) label of current visiting function
@@ -50,10 +42,9 @@ namespace p6 {
 
   public:
     postfix_writer(std::shared_ptr<cdk::compiler> compiler, cdk::symbol_table<p6::symbol> &symtab, cdk::basic_postfix_emitter &pf) :
-        basic_ast_visitor(compiler), _symtab(symtab), _errors(false), _inFunction(false), _inFunctionName(false), _inFunctionArgs(
-            false), _inFunctionBody(false), _inForInit(false), _returnSeen(false), _function(nullptr), _offset(0), _lvalueType(
-            cdk::TYPE_VOID), _currentFunctionName(""), _currentBodyRetLabel(""), _pf(pf), _lbl(0) {
-      _context.push(Context::Global);
+        basic_ast_visitor(compiler), _symtab(symtab), _inFunction(false), _inFunctionName(false), _inFunctionArgs(
+            false), _inFunctionBody(false), _function(nullptr), _offset(0), _currentFunctionName(""), _currentBodyRetLabel(""), _pf(pf), _lbl(0) {
+      
     }
 
   public:
