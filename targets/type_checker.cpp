@@ -8,8 +8,14 @@
 
 bool p6::type_checker::compareTypes(std::shared_ptr<cdk::basic_type> left,
       std::shared_ptr<cdk::basic_type> right, bool lax) {
+
+  if (left == nullptr || right == nullptr) {
+    return false;
+  }
+
   if (left->name() == cdk::TYPE_UNSPEC || right->name() == cdk::TYPE_UNSPEC) {
     return false;
+
   } else if (left->name() == cdk::TYPE_FUNCTIONAL) {
     if (right->name() != cdk::TYPE_FUNCTIONAL) {
       return false;
@@ -18,13 +24,13 @@ bool p6::type_checker::compareTypes(std::shared_ptr<cdk::basic_type> left,
     auto left_func = cdk::functional_type::cast(left);
     auto right_func = cdk::functional_type::cast(right);
 
-    if (left_func->input_length() != right_func->input_length()
-          || left_func->output_length() != right_func->output_length()) {
+    if (left_func->input_length() != right_func->input_length() ||
+        left_func->output_length() != right_func->output_length()) {
       return false;
     }
 
     for (size_t i = 0; i < left_func->input_length(); i++) {
-      if (!compareTypes(right_func->input(i), left_func->input(i), lax)) {
+      if (!compareTypes(left_func->input(i), right_func->input(i), lax)) {
         return false;
       }
     }
@@ -36,19 +42,35 @@ bool p6::type_checker::compareTypes(std::shared_ptr<cdk::basic_type> left,
     }
 
     return true;
+
   } else if (right->name() == cdk::TYPE_FUNCTIONAL) {
     return false;
+
   } else if (left->name() == cdk::TYPE_POINTER) {
     if (right->name() != cdk::TYPE_POINTER) {
       return false;
     }
 
-    return compareTypes(cdk::reference_type::cast(left)->referenced(),
-        cdk::reference_type::cast(right)->referenced(), false);
+    auto lref = cdk::reference_type::cast(left)->referenced();
+    auto rref = cdk::reference_type::cast(right)->referenced();
+
+    if (lref == nullptr || rref == nullptr) {
+      return true; // null-like pointer compatibility
+    }
+
+    if (lref->name() == cdk::TYPE_VOID || rref->name() == cdk::TYPE_VOID) {
+      return true;
+    }
+
+    return compareTypes(lref, rref, false);
+
   } else if (right->name() == cdk::TYPE_POINTER) {
-      return false;
+    return false;
+
   } else if (lax && left->name() == cdk::TYPE_TAKUM3) {
-    return right->name() == cdk::TYPE_TAKUM3 || right->name() == cdk::TYPE_BALANCED3;
+    return right->name() == cdk::TYPE_TAKUM3 ||
+           right->name() == cdk::TYPE_BALANCED3;
+
   } else {
     return left->name() == right->name();
   }
@@ -533,8 +555,6 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
   // TODO: function definition and declaration have duplicate code...
   std::string id = fix_function_name(node->identifier());
 
-  _inBlockReturnType = nullptr;
-
   // remember symbol so that args know
   auto function = p6::make_symbol(false, node->qualifier(), node->type(), id, false, true);
 
@@ -566,7 +586,7 @@ void p6::type_checker::do_function_definition_node(p6::function_definition_node 
 }
 
 void p6::type_checker::do_block_node(p6::block_node *const node, int lvl) {
-
+  // EMPTY
 }
 
 void p6::type_checker::do_address_of_node(p6::address_of_node *const node, int lvl) {

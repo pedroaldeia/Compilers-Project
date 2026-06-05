@@ -382,7 +382,6 @@ void p6::postfix_writer::do_assignment_node(cdk::assignment_node * const node, i
 void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  // TODO CHECK THIS
   auto oldFunction = _function;
   auto oldFunctionName = _currentFunctionName;
 
@@ -401,12 +400,22 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   _pf.LABEL("_main");
   _pf.ENTER(lsc.localsize());
 
+  auto oldInFunction = _inFunction;
+  auto oldInFunctionBody = _inFunctionBody;
+
+  _inFunction = true;
+  _inFunctionBody = true;
+
   _offset = 0;
   _functionLabels.push("_main");
   node->block()->accept(this, lvl);
   _functionLabels.pop();
 
   // fall-through: no explicit return → default exit code 0
+  _inFunctionBody = oldInFunctionBody;
+  _inFunction = oldInFunction;
+
+  // end the main function
   _pf.INT(0);
   _pf.STFVAL32I();
 
@@ -521,11 +530,11 @@ void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
   _pf.B2I();
   _pf.INT(0);
   _pf.JLE(mklbl(lbl2 = ++_lbl));
-  _forIni.push_back(lbl1);
-  _forEnd.push_back(lbl2);
+  _cycleInit.push_back(lbl1);
+  _cycleEnd.push_back(lbl2);
   node->block()->accept(this, lvl + 2);
-  _forEnd.pop_back();
-  _forIni.pop_back();
+  _cycleEnd.pop_back();
+  _cycleInit.pop_back();
   _pf.JMP(mklbl(lbl1));
   _pf.LABEL(mklbl(lbl2));
 }
@@ -533,9 +542,9 @@ void p6::postfix_writer::do_while_node(p6::while_node * const node, int lvl) {
 void p6::postfix_writer::do_stop_node(p6::stop_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  if (_forEnd.size() >= node->level()) {
-    size_t ix = _forEnd.size() - node->level();
-    _pf.JMP(mklbl(_forEnd[ix]));
+  if (_cycleEnd.size() >= node->level()) {
+    size_t ix = _cycleEnd.size() - node->level();
+    _pf.JMP(mklbl(_cycleEnd[ix]));
     _visitedFinalInstruction = true;
   } else {
     error(node->lineno(), "'stop' outside 'while'");
@@ -545,9 +554,9 @@ void p6::postfix_writer::do_stop_node(p6::stop_node *const node, int lvl) {
 void p6::postfix_writer::do_next_node(p6::next_node *const node, int lvl) {
   ASSERT_SAFE_EXPRESSIONS;
 
-  if (_forIni.size() >= node->level()) {
-    size_t ix = _forIni.size() - node->level();
-    _pf.JMP(mklbl(_forIni[ix]));
+  if (_cycleInit.size() >= node->level()) {
+    size_t ix = _cycleInit.size() - node->level();
+    _pf.JMP(mklbl(_cycleInit[ix]));
     _visitedFinalInstruction = true;
   } else {
     error(node->lineno(), "'next' outside 'while'");
@@ -606,6 +615,12 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   auto oldFunction = _function;
   auto oldFunctionName = _currentFunctionName;
 
+  auto oldInFunction = _inFunction;
+  auto oldInFunctionBody = _inFunctionBody;
+  auto oldInFunctionArgs = _inFunctionArgs;
+
+  _inFunction = true;
+
   _function = _symtab.find(id);
 
   if (_function == nullptr) {
@@ -625,13 +640,15 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   
   _symtab.push(); // scope of args
 
-  _context.push(Context::Args);
+  _inFunctionArgs = true;
+
   for (size_t ix = 0; ix < node->arguments()->size(); ix++) {
     cdk::basic_node *arg = node->arguments()->node(ix);
     if (arg == nullptr) break; // this means an empty sequence of arguments
     arg->accept(this, 0); // the function symbol is at the top of the stack
   }
-  _context.pop();
+
+  _inFunctionArgs = false;
 
   _pf.TEXT();
   _pf.ALIGN();
@@ -653,7 +670,6 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
   _functionLabels.pop();
   os() << "        ;; after body " << std::endl;
   _inFunctionBody = false;
-  _returnSeen = false;
 
   _pf.LABEL(_currentBodyRetLabel);
   _pf.LEAVE();
@@ -663,6 +679,10 @@ void p6::postfix_writer::do_function_definition_node(p6::function_definition_nod
 
   _currentFunctionName = oldFunctionName;
   _function = oldFunction;
+
+  _inFunction = oldInFunction;
+  _inFunctionBody = oldInFunctionBody;
+  _inFunctionArgs = oldInFunctionArgs;
 
   if (node->identifier() == "p6") {
     // declare external functions
@@ -832,39 +852,32 @@ void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
   _visitedFinalInstruction = true;
 }
 
-void p6::postfix_writer::do_block_node(block_node* node, int lvl) {
-  _context.push(Context::Body);
+void p6::postfix_writer::do_block_node(p6::block_node * const node, int lvl) {
   _symtab.push(); // for block-local variables
 
   if (node->has_declarations())
     node->declarations()->accept(this, lvl + 2);
 
-  _visitedFinalInstruction = false;
-
   if (node->has_instructions()) {
+    _visitedFinalInstruction = false;
     for (size_t i = 0; i < node->instructions()->size(); i++) {
       auto child = node->instructions()->node(i);
 
       if (_visitedFinalInstruction) {
-        std::cerr << node->lineno() << ": unreachable code; further instructions found after a final instruction" << std::endl;
+        error(node->lineno(), "unreachable code; further instructions found after a final instruction");
       }
 
       child->accept(this, lvl + 2);
     }
+    _visitedFinalInstruction = false;
   }
-  _visitedFinalInstruction = false;
 
   _symtab.pop();
-  _context.pop();
 }
 
 void p6::postfix_writer::do_address_of_node(p6::address_of_node *const node, int lvl) {
-  // TODO: check
   ASSERT_SAFE_EXPRESSIONS;
 
-  // if (node->lvalue()->type() == cdk::TYPE_BALANCED3) {
-  //   auto lref = cdk::reference_type::cast(node->lvalue()->type());
-  // }
   node->lvalue()->accept(this, lvl + 2);
 }
 
@@ -902,7 +915,6 @@ void p6::postfix_writer::do_variable_node(cdk::variable_node * const node, int l
 
   if (symbol == nullptr) {
     error(node->lineno(), "undeclared variable '" + id + "'");
-    _errors = true;
     return;
   }
 
@@ -932,14 +944,14 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
   int offset = 0;
   int typesize = node->type()->size();
 
-  if (_context.top() == Context::Body) {
+  if (_inFunctionBody) {
     _offset -= typesize;
     offset = _offset;
-  } else if (_context.top() == Context::Args) {
+  } else if (_inFunctionArgs) {
     offset = _offset;
     _offset += typesize;
   } else {
-    offset = 0;
+    offset = 0; // global
     _functions_to_declare.erase(id);
   }
 
@@ -950,7 +962,7 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
   }
 
   // local variables
-  if (_context.top() == Context::Body) {
+  if (_inFunctionBody) {
     if (!node->initializer())
       return;
 
@@ -972,7 +984,6 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
       _pf.STINT();
     } else {
       error(node->lineno(), ": cannot initialize '" + id + "'");
-      _errors = true;
     }
 
     return;
@@ -1000,7 +1011,6 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
         _pf.SBALANCED3(b3ini->value());
       } else {
         error(node->lineno(), ": non-literal initializer for global balanced3 '" + id + "'");
-        _errors = true;
       }
 
     // takum3
@@ -1017,7 +1027,6 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
         _pf.STAKUM3(t3ini->value());
       } else {
         error(node->lineno(), ": non-literal initializer for global takum3 '" + id + "'");
-        _errors = true;
       }
 
     // string
@@ -1036,7 +1045,6 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
         _pf.SADDR(mklbl(lbl));
       } else {
         error(node->lineno(), ": non-literal initializer for global string '" + id + "'");
-        _errors = true;
       }
 
     // pointer/function
@@ -1045,11 +1053,9 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
         _pf.SINT(0);
       } else {
         error(node->lineno(), ": non-literal initializer for global pointer/function '" + id + "'");
-        _errors = true;
       }
     } else {
       error(node->lineno(), ": unsupported global initializer for '" + id + "'");
-      _errors = true;
     }
 
     return;
