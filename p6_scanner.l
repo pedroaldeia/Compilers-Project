@@ -55,7 +55,7 @@ static std::ostringstream strlit;
 0[1-9]+               yyerror("Invalid base 9 number.");
 
 0t[-0+]+              {
-                        if (yyleng - 1 >= 40) yyerror("Integer overflow.");
+                        if (yyleng - 2 > 40) yyerror("Integer overflow.");
                         long long v = 0;
 
                         for (int i = 2; yytext[i] != '\0'; i++) {
@@ -87,7 +87,7 @@ static std::ostringstream strlit;
   /* ====[                           Reais                            ]==== */
   /* ====================================================================== */
 
-(0?\.[0-9]+|[1-9][0-9]*\.[0-9]*|0\.)([Ee]([-+])?[0-9]+)?|[1-9][0-9]*([Ee]([-+])?[0-9]+) {
+(0?\.[0-9]+|[1-9][0-9]*\.[0-9]*|0\.)([Ee]([-+])?[0-9]+)?|[0-9]+([Ee]([-+])?[0-9]+) {
                          yylval.t = new cdk::takum3_type::value_type(yytext);
                          return tTAKUM;
                        }
