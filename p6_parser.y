@@ -14,11 +14,6 @@
 #define EMPTY (new cdk::sequence_node(LINE))
 #define tPRIVATE 0
 
-static p6::block_node *as_block(int line, cdk::basic_node *node) {
-     if(auto* b = dynamic_cast <p6::block_node*>(node)) return b;
-     return new p6::block_node(line, new cdk::sequence_node(line), new cdk::sequence_node(line, node));
-}
-
 %}
 
 %parse-param {std::shared_ptr<cdk::compiler> compiler}
@@ -49,9 +44,9 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 %token <t> tTAKUM
 %token <s> tID tSTRING
 %token tTYPE_VOID tTYPE_STRING tTYPE_REAL tTYPE_INT
-%token tRETURN tEXTERN tFORWARD tTYPE_AUTO tPUBLIC tPRIVATE
+%token tEXTERN tFORWARD tTYPE_AUTO tPUBLIC tPRIVATE
 %token tIF tELSE tELIF
-%token tWHILE tSTOP tNEXT
+%token tWHILE tSTOP tNEXT tRETURN
 %token tPRINT tPRINTLN tREAD
 %token tBEGIN tEND
 %token tSIZEOF tNULL
@@ -74,7 +69,8 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 
 %type <node> program instr
 %type <sequence> instrs opt_instrs file
-%type <expression> expr string_expr
+%type <expression> expr
+%type <s> string_expr
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
@@ -82,7 +78,7 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 %type <expression> opt_initializer
 %type <sequence> vardecs argdecs exprs opt_exprs opt_vardecs
 %type <node> argdec return
-%type <block> block
+%type <block> block instr_block
 %type <types> data_types
 %type <ftype> func_type
 
@@ -105,6 +101,15 @@ program   : tBEGIN opt_vardecs opt_instrs tEND {
 block     : '{' opt_vardecs opt_instrs '}' { 
                $$ = new p6::block_node(LINE, $2, $3);
           }
+          ;
+
+instr_block
+          : block { $$ = $1; }
+          | instr { $$ = new p6::block_node(
+               LINE,
+               new cdk::sequence_node(LINE),
+               new cdk::sequence_node(LINE, $1)
+               ); }
           ;
 
 decls     :       decl                { $$ = new cdk::sequence_node(LINE, $1); }
@@ -227,26 +232,32 @@ instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1)
           | exprs tPRINT                { $$ = new p6::print_node(LINE, $1, false); }
           | exprs tPRINTLN              { $$ = new p6::print_node(LINE, $1, true); }    
           /* CYCLES */
-          | tWHILE '(' expr ')' instr   { $$ = new p6::while_node(LINE, $3, $5); }
+          | tWHILE '(' expr ')' instr_block {
+               $$ = new p6::while_node(LINE, $3, $5);
+          }
           | tNEXT ';'                   { $$ = new p6::next_node(LINE); }
           | tNEXT tBALANCED ';'         { $$ = new p6::next_node(LINE, $2->to_int()); }
           | tSTOP ';'                   { $$ = new p6::stop_node(LINE);  }
           | tSTOP tBALANCED ';'         { $$ = new p6::stop_node(LINE, $2->to_int());  }    
           | return     { $$ = $1; }    
           /* CONDITIONS */
-          | tIF '(' expr ')' instr %prec LOWER_THAN_ELSE { $$ = new p6::if_node(LINE, $3, as_block(LINE, $5)); }
-          | tIF '(' expr ')' instr elif { $$ = new p6::if_else_node(LINE, $3, as_block(LINE, $5), $6); }
-          | block                       { $$ = $1; }
+          | tIF '(' expr ')' instr_block %prec LOWER_THAN_ELSE {
+               $$ = new p6::if_node(LINE, $3, $5);
+          }
+          | tIF '(' expr ')' instr_block elif {
+               $$ = new p6::if_else_node(LINE, $3, $5, $6);
+          }
+          | block { $$ = $1; }
           ;
 
-elif      : tELIF '(' expr ')' instr  elif  { 
-               $$ = new p6::if_else_node(LINE, $3, as_block(LINE, $5), $6); 
+elif      : tELIF '(' expr ')' instr_block elif {
+               $$ = new p6::if_else_node(LINE, $3, $5, $6);
           }
-          | tELIF '(' expr ')' instr  %prec LOWER_THAN_ELSE      { 
-               $$ = new p6::if_node(LINE, $3, as_block(LINE, $5)); 
+          | tELIF '(' expr ')' instr_block %prec LOWER_THAN_ELSE {
+               $$ = new p6::if_node(LINE, $3, $5);
           }
-          | tELSE              instr        { 
-               $$ = as_block(LINE, $2); 
+          | tELSE instr_block {
+               $$ = $2;
           }
           ;
 
@@ -256,7 +267,7 @@ expr :    /* EXPRESSION DELIMITERS */
           /* NUMBERS AND STRINGS */
           | tBALANCED             { $$ = new cdk::balanced3_node(LINE, *$1); delete $1; }
           | tTAKUM                { $$ = new cdk::takum3_node(LINE, *$1); delete $1; }
-          | string_expr           { $$ = $1; }
+          | string_expr           { $$ = new cdk::string_node(LINE, *$1); delete $1; }
           | tNULL                 { $$ = new p6::null_node(LINE); }
 
           /* UNARY EXPRESSIONS */
@@ -307,14 +318,10 @@ lvalue    : tID                   { $$ = new cdk::variable_node(LINE, $1); }
           | expr '[' expr ']'     { $$ = new p6::index_node(LINE, $1, $3); }
           ;
 
-string_expr : tSTRING             { $$ = new cdk::string_node(LINE, *$1); delete $1; }
-            | string_expr tSTRING  {
-               std::string s = dynamic_cast<cdk::string_node *>($1)->value() + *$2;
-               delete $1;
-               delete $2;
-               $$ = new cdk::string_node(LINE, s);
-            }
-            ;
+string_expr
+          : tSTRING             { $$ = $1; }
+          | string_expr tSTRING { $$ = new std::string(*$1 + *$2);  delete $1; delete $2; }
+          ;
 
 opt_exprs : /* empty */           { $$ = EMPTY; }
           | exprs                 { $$ = $1; }
