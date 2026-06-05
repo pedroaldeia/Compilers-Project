@@ -49,6 +49,7 @@ static std::ostringstream strlit;
                         long long v = std::stoll(yytext, NULL, 9);
                         cdk::balanced3_type::value_type bv = (cdk::balanced3_type::value_type)v;
                         if (bv.to_int64() != v) yyerror("Integer overflow.");
+                        if (bv.to_int64() == 0) yyerror("Nonary number can't be zero.");
                         yylval.b = new cdk::balanced3_type::value_type(bv);
                         return tBALANCED;
                       }
@@ -68,7 +69,7 @@ static std::ostringstream strlit;
                           else if (yytext[i] == '+')
                             v += 1;
                         }
-
+                        if (v == 0) yyerror("Ternary number can't be zero.");
                         yylval.b = new cdk::balanced3_type::value_type(v);
                         return tBALANCED;
                       }
