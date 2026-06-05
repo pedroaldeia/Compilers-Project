@@ -1040,7 +1040,6 @@ void p6::postfix_writer::do_variable_declaration_node(p6::variable_declaration_n
         _pf.SINT(0);
       } else {
         error(node->lineno(), ": non-literal initializer for global pointer/function '" + id + "'");
-        _errors = true;
       }
     } else {
       error(node->lineno(), ": unsupported global initializer for '" + id + "'");
