@@ -361,9 +361,8 @@ void p6::type_checker::do_assignment_node(cdk::assignment_node *const node, int 
     }
   }
 
-  if (node->lvalue()->type() != node->rvalue()->type()){
-    if (!(node->lvalue()->is_typed(cdk::TYPE_TAKUM3) && node->rvalue()->is_typed(cdk::TYPE_BALANCED3)))
-      throw std::string("wrong types in assignment");
+  if (!compareTypes(node->lvalue()->type(), node->rvalue()->type(), true)) {
+    throw std::string("wrong types in assignment");
   }
 
   node->type(node->lvalue()->type());

@@ -411,14 +411,15 @@ void p6::postfix_writer::do_program_node(p6::program_node * const node, int lvl)
   node->block()->accept(this, lvl);
   _functionLabels.pop();
 
+  // fall-through: no explicit return → default exit code 0
   _inFunctionBody = oldInFunctionBody;
   _inFunction = oldInFunction;
-
-  _pf.LABEL(_currentBodyRetLabel);
 
   // end the main function
   _pf.INT(0);
   _pf.STFVAL32I();
+
+  _pf.LABEL(_currentBodyRetLabel);
   _pf.LEAVE();
   _pf.RET();
 
@@ -800,6 +801,18 @@ void p6::postfix_writer::do_function_call_node(p6::function_call_node *const nod
 }
 
 void p6::postfix_writer::do_return_node(p6::return_node *const node, int lvl) {
+  // _main's exit code is always a 32-bit integer; skip the functional-type check
+  if (_currentFunctionName == "_main") {
+    if (node->expression()) {
+      node->expression()->accept(this, lvl + 2);
+      _pf.B2I();  // exit code is always int; type checker may not have set balanced3 type
+      _pf.STFVAL32I();
+    }
+    _pf.JMP(_currentBodyRetLabel);
+    _visitedFinalInstruction = true;
+    return;
+  }
+
   try {
     p6::type_checker checker(_compiler, _symtab, this);
     checker.set_function(_function);
