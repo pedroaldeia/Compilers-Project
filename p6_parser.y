@@ -73,16 +73,16 @@ static p6::block_node *as_block(int line, cdk::basic_node *node) {
 %right '['
 
 %type <node> program instr
-%type <sequence> instrs opt_instrs file
+%type <sequence> file
 %type <expression> expr string_expr
 %type <lvalue> lvalue
 %type <sequence> decls
 %type <node> decl vardec fundecl fundef elif
 %type <type> data_type ret_type
 %type <expression> opt_initializer
-%type <sequence> vardecs argdecs exprs opt_exprs opt_vardecs
+%type <sequence> argdecs exprs opt_exprs decl_section instr_section
 %type <node> argdec return
-%type <block> block
+%type <block> block opt_stmts
 %type <types> data_types
 %type <ftype> func_type
 
@@ -97,14 +97,12 @@ file      : /* empty */   { compiler->ast($$ = EMPTY); }
           |       program { compiler->ast($$ = new cdk::sequence_node(LINE, $1)); }
           ;
 
-program   : tBEGIN opt_vardecs opt_instrs tEND { 
-            $$ = new p6::program_node(LINE, new p6::block_node(LINE, $2, $3)); 
+program   : tBEGIN opt_stmts tEND {
+            $$ = new p6::program_node(LINE, $2);
           }
           ;
 
-block     : '{' opt_vardecs opt_instrs '}' { 
-               $$ = new p6::block_node(LINE, $2, $3);
-          }
+block     : '{' opt_stmts '}'         { $$ = $2; }
           ;
 
 decls     :       decl                { $$ = new cdk::sequence_node(LINE, $1); }
@@ -116,8 +114,20 @@ decl      : vardec ';'                { $$ = $1; }
           | fundef                    { $$ = $1; }
           ;
 
-opt_instrs: instrs                    { $$ = $1; } 
-          | /* empty */               { $$ = EMPTY; }
+opt_stmts : decl_section instr_section { $$ = new p6::block_node(LINE, $1, $2); }
+          | decl_section               { $$ = new p6::block_node(LINE, $1, EMPTY); }
+          | instr_section              { $$ = new p6::block_node(LINE, EMPTY, $1); }
+          | /* empty */                { $$ = new p6::block_node(LINE, EMPTY, EMPTY); }
+          ;
+
+decl_section
+          : vardec ';'                { $$ = new cdk::sequence_node(LINE, $1); }
+          | decl_section vardec ';'   { $$ = new cdk::sequence_node(LINE, $2, $1); }
+          ;
+
+instr_section
+          : instr                     { $$ = new cdk::sequence_node(LINE, $1); }
+          | instr_section instr       { $$ = new cdk::sequence_node(LINE, $2, $1); }
           ;
 
 vardec    : tPUBLIC  data_type tID  opt_initializer { 
@@ -140,15 +150,6 @@ vardec    : tPUBLIC  data_type tID  opt_initializer {
           }
           ;
 
-vardecs   : vardec ';'                { $$ = new cdk::sequence_node(LINE, $1);     }
-          | vardecs vardec ';'        { $$ = new cdk::sequence_node(LINE, $2, $1); }
-          ;
-
-opt_vardecs 
-          : vardecs                   { $$ = $1; }
-          | /* empty */               { $$ = EMPTY; }
-          ;
-             
 data_type
           : tTYPE_STRING              { $$ = cdk::primitive_type::create(4, cdk::TYPE_STRING);   }
           | tTYPE_INT                 { $$ = cdk::primitive_type::create(8, cdk::TYPE_BALANCED3);}
@@ -166,7 +167,6 @@ data_type
 opt_initializer  
           : /* empty */               { $$ = nullptr; /* must be nullptr, not NIL */ }
           | '=' expr                  { $$ = $2; }
-          | '=' '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $3); }
           ;
 
 ret_type  : data_type               { $$ = $1; }
@@ -215,10 +215,6 @@ argdec    : data_type tID               { $$ = new p6::variable_declaration_node
 
 return    : tRETURN      ';'            { $$ = new p6::return_node(LINE, nullptr); }
           | tRETURN expr ';'            { $$ = new p6::return_node(LINE, $2); }
-          ;
-
-instrs    : instr                       { $$ = new cdk::sequence_node(LINE, $1); }
-          | instrs instr                { $$ = new cdk::sequence_node(LINE, $2, $1); }
           ;
 
 instr:    expr ';'                      { $$ = new p6::evaluation_node(LINE, $1); }
@@ -288,7 +284,9 @@ expr :    /* EXPRESSION DELIMITERS */
 
           /* ASSIGNMENTS */
           | lvalue '=' expr       { $$ = new cdk::assignment_node(LINE, $1, $3); }
-          | lvalue '=''[' expr ']'{ $$ = new cdk::assignment_node(LINE, $1, new p6::stack_alloc_node(LINE, $4)); }
+
+          /* STACK ALLOC */
+          | '[' expr ']'          { $$ = new p6::stack_alloc_node(LINE, $2); }
 
           /* INPUT */
           | tREAD                 { $$ = new p6::read_node(LINE); }
