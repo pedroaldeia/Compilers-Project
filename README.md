@@ -1,13 +1,8 @@
 # P6 compiler
 
-At the beginning of development, the repository contains source code for the Simple language in which all references to Simple have been replaced by P6.
+[Compiler Specification](https://github.com/pedroaldeia/P6-Compiler/blob/master/Compiladores_Projecto%20de%20Compiladores_Projecto%202025-2026_Manual%20de%20Refer%C3%AAncia%20da%20Linguagem%20P6%20-%20Wiki__3.pdf)
 
-The steps to develop a full P6 compiler imply the adaptation of:
-* the scanner (`p6_scanner.l`)
-* the parser (`p6_parser.y`)
-* the symbol (`targets/symbol.h`)
-* the type checker (`targets/type_checker.cpp`)
-* the XML writer (for the middle delivery: `targets/xml_writer.cpp`)
-* the Postfix writer (for the final delivery: `targets/postfix_writer.cpp`)
+This is an implementation of the P6 language compiler.
 
-Note that not all the code has to be working for all deliveries. Check the evaluation conditions on the course pages.
+---
+This project was developed in the scope of the Compilers class at Instituto Superior Tecnico in 2025/2026.
